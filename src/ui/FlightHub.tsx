@@ -63,9 +63,8 @@ function Gauge({
 }) {
   const angle = -135 + Math.max(0, Math.min(1, ratio)) * 270;
   return (
-    <div
+    <section
       className="tf-gauge"
-      role="group"
       aria-label={label + ': ' + value + ' ' + unit + '. ' + detail}
     >
       <small>{label}</small>
@@ -78,7 +77,7 @@ function Gauge({
         <span className="tf-gauge-unit">{unit}</span>
       </div>
       <span className="tf-gauge-detail">{detail}</span>
-    </div>
+    </section>
   );
 }
 
