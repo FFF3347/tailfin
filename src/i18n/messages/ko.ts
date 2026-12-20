@@ -106,6 +106,8 @@ export const messages = {
   },
   hud: {
     title: '비행 계기',
+    overMunicipality: '{{place}} 상공',
+    findingMunicipality: '행정구역 검색 중…',
     shortcuts: '비행 바로가기',
     terrain: '지형 보호',
     loading: '{{place}} 불러오는 중',
