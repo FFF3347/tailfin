@@ -96,6 +96,11 @@ describe('flight dynamics and presentation', () => {
   it('starts at 1,500 m MSL in the low-relief default region', () => {
     const { flight } = simulator({ initialRegion: 'sf-bay', initialTargetAltM: 1_500 });
     expect(flight.getMotion().y).toBe(1_500);
+    expect(flight.getTelemetry()).toMatchObject({
+      altFt: Math.round(1_500 * METERS_TO_FEET),
+      posY: 1_500,
+      selectedAltM: 1_500,
+    });
     expect(flight.setTargetAltitude(1_500)).toBe(1_500);
     expect(flight.getAltitudeState()).toMatchObject({
       selectedAltM: 1_500,
