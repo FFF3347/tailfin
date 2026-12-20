@@ -127,10 +127,10 @@ function Instruments({ params, telemetry: f }: OptionProps) {
       </div>
       <Gauge
         label="IAS"
-        value={String(Math.round(f.iasKt))}
-        unit="kt"
+        value={format.number(Math.round(f.iasKt * 1.852))}
+        unit="km/h"
         ratio={f.iasKt / 350}
-        detail={`TAS ${Math.round(f.tasKt)} kt`}
+        detail={`IAS ${Math.round(f.iasKt)} kt · TAS ${Math.round(f.tasKt)} kt / ${format.number(Math.round(f.tasKt * 1.852))} km/h`}
       />
       <div className="tf-hud-readout">
         <small title={t('flight.heading')} aria-label={t('flight.heading')}>HDG</small>
@@ -143,7 +143,7 @@ function Instruments({ params, telemetry: f }: OptionProps) {
         value={format.number(Math.round(f.altFt))}
         unit="ft"
         ratio={f.altFt / 45000}
-        detail={`AGL ${format.number(Math.round(f.aglFt))} ft`}
+        detail={`${format.number(Math.round(f.altFt * 0.3048))} m · AGL ${format.number(Math.round(f.aglFt))} ft / ${format.number(Math.round(f.aglFt * 0.3048))} m`}
       />
       <span className="tf-pill">
         {f.msaActive ? t('hud.terrain') : params.autopilot ? 'AP' : t('flight.manual')}
