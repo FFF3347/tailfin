@@ -39,6 +39,10 @@ const TERRITORIES: readonly LaunchLocation[] = [
   { id: 'guyane', name: 'Cayenne', subtitle: 'Guyane française', lat: 4.9224, lon: -52.3135, headingDeg: 335, recommendedAltM: 6000 },
   { id: 'reunion', name: 'Saint-Denis', subtitle: 'La Réunion · Océan Indien', lat: -20.8823, lon: 55.4504, headingDeg: 335, recommendedAltM: 6000 },
   { id: 'mayotte', name: 'Mamoudzou', subtitle: 'Mayotte · Océan Indien', lat: -12.7806, lon: 45.2278, headingDeg: 335, recommendedAltM: 6000 },
+  { id: 'wallis', name: 'Mata-Utu', subtitle: 'Wallis-et-Futuna · Pacifique', lat: -13.2825, lon: -176.1736, headingDeg: 335, recommendedAltM: 6000 },
+  { id: 'saint-pierre', name: 'Saint-Pierre', subtitle: 'Saint-Pierre-et-Miquelon · Atlantique', lat: 46.7811, lon: -56.1764, headingDeg: 335, recommendedAltM: 6000 },
+  { id: 'saint-martin', name: 'Marigot', subtitle: 'Saint-Martin · Antilles', lat: 18.0686, lon: -63.082, headingDeg: 335, recommendedAltM: 6000 },
+  { id: 'saint-barthelemy', name: 'Gustavia', subtitle: 'Saint-Barthélemy · Antilles', lat: 17.8962, lon: -62.8498, headingDeg: 335, recommendedAltM: 6000 },
   { id: 'polynesie', name: 'Papeete', subtitle: 'Polynésie française · Pacifique', lat: -17.5516, lon: -149.5585, headingDeg: 335, recommendedAltM: 6000 },
   { id: 'nouvelle-caledonie', name: 'Nouméa', subtitle: 'Nouvelle-Calédonie · Pacifique', lat: -22.2558, lon: 166.4505, headingDeg: 335, recommendedAltM: 6000 },
 ];
@@ -51,15 +55,25 @@ function isFrenchCoordinate(lat: number, lon: number): boolean {
     [1.8, 6.2, -54.9, -51.4],
     [-21.6, -20.7, 55.1, 55.9],
     [-13.2, -12.4, 44.9, 45.4],
+    [-14.5, -13.1, -178.5, -175.5],
+    [46.5, 47.2, -56.6, -55.7],
     [-28.0, -7.0, -155.0, -134.0],
     [-23.5, -19.0, 163.0, 169.5],
     [-14.5, -12.8, -178.5, -175.5],
     [46.6, 47.4, -56.7, -55.9],
-    [17.7, 18.2, -63.2, -62.7],
+    [17.7, 18.2, -63.3, -62.6],
   ];
-  return boxes.some(([south, north, west, east]) =>
-    lat >= south! && lat <= north! && lon >= west! && lon <= east!,
-  );
+  const inBox = boxes.some(([south, north, west, east], index) => {
+    if (index === 0) return false;
+    return lat >= south! && lat <= north! && lon >= west! && lon <= east!;
+  });
+  const mainland = lat >= 41.2 && lat <= 51.3 && lon >= -5.6 && lon <= 10.1;
+  const corsica = lat >= 41.2 && lat <= 43.1 && lon >= 8.4 && lon <= 9.7;
+  if (mainland && !corsica) {
+    const point = toMapPoint(lat, lon);
+    return insidePolygon(point.x, point.y);
+  }
+  return corsica || inBox;
 }
 
 function insidePolygon(x: number, y: number): boolean {
