@@ -33,7 +33,8 @@ interface LaunchScreenProps {
 }
 
 export function LaunchScreen({ onLaunch }: LaunchScreenProps) {
-  const { t } = useUi();
+  const { t: translate } = useUi();
+  const t = translate as unknown as (key: string, options?: { defaultValue: string }) => string;
   const [selected, setSelected] = useState<LaunchLocation | null>(() =>
     preferences.launchLocation.read(),
   );
