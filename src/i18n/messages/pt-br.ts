@@ -109,6 +109,8 @@ export const messages = {
   },
   hud: {
     title: 'Instrumentos de voo',
+    overMunicipality: 'Sobre {{place}}',
+    findingMunicipality: 'Buscando município…',
     shortcuts: 'Atalhos de voo',
     terrain: 'Limite do terreno',
     loading: 'Carregando {{place}}',
