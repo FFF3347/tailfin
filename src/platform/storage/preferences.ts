@@ -3,6 +3,7 @@ import { DEFAULT_FLIGHT_SETTINGS } from '@/config/constants';
 import type { AircraftId, TurnResponse } from '@/contracts';
 import { readFinish } from '@/aircraft/finish';
 import { findLandmarkById, type GlobalLocationResult } from '@/navigation';
+import { isFrenchCoordinate, type LaunchLocation } from '@/navigation/france-launch';
 import { asList, isRecord } from '../records';
 import { storageCatalog } from './catalog';
 import { jsonSlot } from './json-slot';
@@ -50,6 +51,25 @@ function placesFrom(raw: unknown): GlobalLocationResult[] {
   return places;
 }
 
+function launchLocationFrom(raw: unknown): LaunchLocation | null {
+  if (!isRecord(raw)) return null;
+  const { id, name, subtitle, lat, lon, headingDeg, recommendedAltM } = raw;
+  if (
+    typeof id !== 'string' ||
+    typeof name !== 'string' ||
+    typeof subtitle !== 'string' ||
+    typeof lat !== 'number' ||
+    typeof lon !== 'number' ||
+    typeof headingDeg !== 'number' ||
+    typeof recommendedAltM !== 'number' ||
+    ![lat, lon, headingDeg, recommendedAltM].every(Number.isFinite) ||
+    !isFrenchCoordinate(lat, lon)
+  ) {
+    return null;
+  }
+  return { id, name, subtitle, lat, lon, headingDeg, recommendedAltM };
+}
+
 const { settings } = storageCatalog;
 export const preferences = {
   language: jsonSlot(settings.language, (value) => (typeof value === 'string' ? value : 'auto')),
@@ -74,6 +94,7 @@ export const preferences = {
   ),
   saved: jsonSlot(settings.saved, placesFrom),
   recent: jsonSlot(settings.recent, (raw) => placesFrom(raw).slice(0, storageCatalog.recentLimit)),
+  launchLocation: jsonSlot<LaunchLocation | null>(settings.launchLocation, launchLocationFrom),
   finish: (id: AircraftId) => jsonSlot(settings.finish(id), (raw) => readFinish(id, raw)),
 };
 
