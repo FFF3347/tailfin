@@ -29,6 +29,7 @@ import type {
   FlightRuntime,
   CockpitToastEvent,
   FlightEvents,
+  TeleportLocationInput,
 } from '@/contracts';
 import { createTerrainWorld } from '@/world/terrain-world';
 
@@ -39,6 +40,7 @@ export async function createFlight(
   params: FlightSettings,
   viewportControls: ViewportControlStore,
   callbacks?: FlightEvents,
+  initialLocation?: TeleportLocationInput,
 ): Promise<FlightRuntime> {
   const setupStartMs = performance.now();
   const { renderer, scene, camera, canvas, disposables } = ctx;
@@ -67,6 +69,11 @@ export async function createFlight(
     sampleCloudShadow: atmosphere.sampleCloudShadow,
     sampleCloudReflection: atmosphere.sampleCloudReflection,
     initialRegion: params.region,
+    ...(initialLocation && {
+      initialLat: initialLocation.lat,
+      initialLon: initialLocation.lon,
+      initialLabel: initialLocation.label,
+    }),
     initialAltitudeMeters: params.targetAltitudeMeters,
   });
   scene.add(terrain.terrainGroup);
