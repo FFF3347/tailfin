@@ -178,15 +178,14 @@ export function LaunchScreen({ onLaunch }: LaunchScreenProps) {
 
             <div className="tf-launch-territories">
               {TERRITORIES.map((place) => (
-                <button
+                <Button
                   key={place.id}
-                  type="button"
                   className={selected?.id === place.id ? 'is-selected' : ''}
                   onClick={() => setSelected(place)}
                 >
                   <span>{place.subtitle.split(' · ')[0]}</span>
                   <small>{place.name}</small>
-                </button>
+                </Button>
               ))}
             </div>
           </div>
@@ -220,7 +219,7 @@ export function LaunchScreen({ onLaunch }: LaunchScreenProps) {
                     onClick={() => void searchPlaces()}
                   >
                     {searching ? '…' : '⌕'}
-                  </button>
+                  </Button>
                 </div>
               </div>
 
@@ -239,7 +238,7 @@ export function LaunchScreen({ onLaunch }: LaunchScreenProps) {
                         <small>{place.subtitle}</small>
                       </span>
                       <b>↗</b>
-                    </button>
+                    </Button>
                   ))}
                 </div>
               )}
@@ -264,7 +263,7 @@ export function LaunchScreen({ onLaunch }: LaunchScreenProps) {
                 onClick={confirm}
               >
                 {t('atlas.fly')} <span>→</span>
-              </button>
+              </Button>
             </div>
           </aside>
         </section>
