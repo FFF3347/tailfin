@@ -122,7 +122,7 @@ export function createFixedWingModel(
       };
   const telemetry = previous
     ? { ...previous.telemetry }
-    : createInitialTelemetry(initialRegion, engine.throttle, profile.cruiseKt);
+    : createInitialTelemetry(initialRegion, engine.throttle, profile.cruiseKt, initialTargetAltM);
   let autopilot = previous?.autopilot ?? initialAutopilot;
   let flapsTarget = previous?.flapsTarget ?? 0;
   let flapsActual = telemetry.flaps;
