@@ -130,7 +130,17 @@ export default function FlightDeck({ initialLocation }: { initialLocation?: Laun
           onQuality: setQuality,
           onRadioState: setRadio,
         },
-        initialLocation,
+        initialLocation
+          ? {
+              id: initialLocation.id,
+              lat: initialLocation.lat,
+              lon: initialLocation.lon,
+              label: initialLocation.name,
+              regionTag: initialLocation.subtitle,
+              headingDeg: initialLocation.headingDeg,
+              recommendedAltM: initialLocation.recommendedAltM,
+            }
+          : undefined,
       );
       if (!ctx.disposables.isDisposed) {
         if (shared === null) {
