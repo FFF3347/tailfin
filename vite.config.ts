@@ -5,10 +5,7 @@ import { defineConfig } from 'vite';
 
 export default defineConfig({
   base: process.env['GITHUB_ACTIONS'] === 'true' ? '/tailfin/' : '/',
-  plugins: [
-    react(),
-    tailwindcss(),
-  ],
+  plugins: [react(), tailwindcss()],
   resolve: {
     alias: {
       '@': resolve(import.meta.dirname, 'src'),
