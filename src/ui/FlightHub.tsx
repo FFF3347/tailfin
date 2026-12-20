@@ -48,38 +48,61 @@ export function LoadingFlight() {
   );
 }
 
+function Gauge({
+  label,
+  value,
+  unit,
+  ratio,
+  detail,
+}: {
+  label: string;
+  value: string;
+  unit: string;
+  ratio: number;
+  detail: string;
+}) {
+  const angle = -135 + Math.max(0, Math.min(1, ratio)) * 270;
+  return (
+    <div className="tf-gauge" role="img" aria-label={label + ': ' + value + ' ' + unit + '. ' + detail}>
+      <small>{label}</small>
+      <div className="tf-gauge-dial">
+        <span className="tf-gauge-needle" style={{ transform: `translateX(-50%) rotate(${angle}deg)` }} />
+        <strong>{value}</strong>
+        <span className="tf-gauge-unit">{unit}</span>
+      </div>
+      <span className="tf-gauge-detail">{detail}</span>
+    </div>
+  );
+}
+
 function Instruments({ params, telemetry: f }: OptionProps) {
   const { t, format } = useUi();
   return (
     <aside aria-label={t('hud.title')} className="tf-hud">
-      <div>
+      <div className="tf-hud-location">
         <span>{format.location(f.locationLabel)}</span>
         <small>{aircraftName(params.aircraft).toUpperCase()}</small>
       </div>
-      <div>
-        <small title={t('flight.speed')} aria-label={t('flight.speed')}>
-          TAS
-        </small>
-        <span>{Math.round(f.tasKt)} kt</span>
-      </div>
-      <div>
-        <small title={t('flight.heading')} aria-label={t('flight.heading')}>
-          HDG
-        </small>
+      <Gauge
+        label="IAS"
+        value={String(Math.round(f.iasKt))}
+        unit="kt"
+        ratio={f.iasKt / 350}
+        detail={`TAS ${Math.round(f.tasKt)} kt`}
+      />
+      <div className="tf-hud-readout">
+        <small title={t('flight.heading')} aria-label={t('flight.heading')}>HDG</small>
         <span>{String(Math.round(f.headingDeg) % 360).padStart(3, '0')}°</span>
-      </div>
-      <div>
-        <small title={t('flight.altitude')} aria-label={t('flight.altitude')}>
-          ALT
-        </small>
-        <span>{format.number(Math.round(f.posY))} m</span>
-      </div>
-      <div>
-        <small title={t('flight.vertical')} aria-label={t('flight.vertical')}>
-          V/S
-        </small>
+        <small title={t('flight.vertical')} aria-label={t('flight.vertical')}>V/S</small>
         <span>{format.number(Math.round(f.vsiFpm / 10) * 10 || 0)} fpm</span>
       </div>
+      <Gauge
+        label="ALT"
+        value={format.number(Math.round(f.altFt))}
+        unit="ft"
+        ratio={f.altFt / 45000}
+        detail={`AGL ${format.number(Math.round(f.aglFt))} ft`}
+      />
       <span className="tf-pill">
         {f.msaActive ? t('hud.terrain') : params.autopilot ? 'AP' : t('flight.manual')}
       </span>
