@@ -15,12 +15,10 @@ if (!root) throw new Error('Missing Tailfin mount point');
 const query = new URLSearchParams(location.search);
 const cleanCaptureMode = query.get('clean') === '1' || query.get('hud') === '0';
 const sharedFlight = query.has('flight');
-const publicPreview = import.meta.env['VITE_PUBLIC_PREVIEW'] === '1';
 
 function TailfinEntry() {
   const [launchLocation, setLaunchLocation] = useState<LaunchLocation | null>(null);
-  const shouldLaunch =
-    !cleanCaptureMode && !sharedFlight && !publicPreview && launchLocation === null;
+  const shouldLaunch = !cleanCaptureMode && !sharedFlight && launchLocation === null;
   return (
     <App>
       {shouldLaunch ? (
