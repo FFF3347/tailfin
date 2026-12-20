@@ -31,7 +31,11 @@ function flyOver(handle: FlightRuntime, site: ReturnType<typeof findLandmarkById
   if (lens) handle.setShot(lens);
 }
 
-export default function FlightDeck({ initialLocation }: { initialLocation?: LaunchLocation }) {
+export default function FlightDeck({
+  initialLocation,
+}: {
+  initialLocation?: LaunchLocation | undefined;
+}) {
   const { viewportControls } = useFlightContext();
   const [shared] = useState(() => sharedFlyby(location));
   const [params] = useState<FlightSettings>(() => ({
@@ -130,7 +134,17 @@ export default function FlightDeck({ initialLocation }: { initialLocation?: Laun
           onQuality: setQuality,
           onRadioState: setRadio,
         },
-        initialLocation,
+        initialLocation
+          ? {
+              id: initialLocation.id,
+              lat: initialLocation.lat,
+              lon: initialLocation.lon,
+              label: initialLocation.name,
+              regionTag: initialLocation.subtitle,
+              headingDeg: initialLocation.headingDeg,
+              recommendedAltM: initialLocation.recommendedAltM,
+            }
+          : undefined,
       );
       if (!ctx.disposables.isDisposed) {
         if (shared === null) {
