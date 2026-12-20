@@ -97,11 +97,11 @@ function Instruments({ params, telemetry: f }: OptionProps) {
           .features?.[0];
         const properties = feature?.properties;
         const name = [
-          properties?.city,
-          properties?.town,
-          properties?.village,
-          properties?.municipality,
-          properties?.locality,
+          properties?.['city'],
+          properties?.['town'],
+          properties?.['village'],
+          properties?.['municipality'],
+          properties?.['locality'],
         ].find((value): value is string => typeof value === 'string' && value.trim().length > 0);
         if (!controller.signal.aborted && name) {
           setMunicipality({ key: cellKey, name });
@@ -121,7 +121,9 @@ function Instruments({ params, telemetry: f }: OptionProps) {
       <div className="tf-hud-location">
         <span>{format.location(f.locationLabel)}</span>
         <small className="tf-hud-commune">
-          {commune ? t('hud.overMunicipality', { place: commune }) : t('hud.findingMunicipality')}
+          {commune
+            ? t('hud.overMunicipality', { place: commune })
+            : t('hud.findingMunicipality')}
         </small>
         <small>{aircraftName(params.aircraft).toUpperCase()}</small>
       </div>
