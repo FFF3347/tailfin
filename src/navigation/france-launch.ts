@@ -8,6 +8,64 @@ export interface LaunchLocation {
   readonly recommendedAltM: number;
 }
 
+const MAP_POINTS = [
+  [111, 333],
+  [117, 316],
+  [129, 304],
+  [129, 270],
+  [123, 241],
+  [120, 212],
+  [105, 187],
+  [82, 166],
+  [47, 150],
+  [21, 137],
+  [12, 121],
+  [26, 104],
+  [64, 104],
+  [94, 112],
+  [114, 96],
+  [117, 67],
+  [135, 54],
+  [193, 17],
+  [234, 4],
+  [252, 4],
+  [305, 12],
+  [334, 29],
+  [384, 87],
+  [396, 108],
+  [398, 121],
+  [390, 158],
+  [366, 204],
+  [340, 212],
+  [369, 220],
+  [375, 229],
+  [390, 229],
+  [381, 254],
+  [375, 291],
+  [393, 312],
+  [381, 324],
+  [346, 341],
+  [319, 345],
+  [296, 345],
+  [258, 370],
+  [223, 370],
+  [211, 362],
+  [179, 353],
+  [155, 345],
+  [135, 337],
+] as const;
+
+function insidePolygon(x: number, y: number): boolean {
+  let inside = false;
+  for (let i = 0, j = MAP_POINTS.length - 1; i < MAP_POINTS.length; j = i++) {
+    const [xi, yi] = MAP_POINTS[i]!;
+    const [xj, yj] = MAP_POINTS[j]!;
+    const crosses = yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi;
+    if (crosses) inside = !inside;
+  }
+  return inside;
+}
+
 export const QUICK_PLACES: readonly LaunchLocation[] = [
   {
     id: 'pau',
@@ -181,5 +239,9 @@ export function isFrenchCoordinate(lat: number, lon: number): boolean {
   );
   const mainland = lat >= 41.2 && lat <= 51.3 && lon >= -5.6 && lon <= 10.1;
   const corsica = lat >= 41.2 && lat <= 43.1 && lon >= 8.4 && lon <= 9.7;
-  return mainland || corsica || inBox;
+  if (mainland) {
+    const point = mapPointForCoordinates(lat, lon);
+    return insidePolygon(point.x, point.y);
+  }
+  return corsica || inBox;
 }
