@@ -74,7 +74,7 @@ export const QUICK_PLACES: readonly LaunchLocation[] = [
     lat: 43.2951,
     lon: -0.3708,
     headingDeg: 335,
-    recommendedAltM: 6000,
+    recommendedAltM: 1800,
   },
   {
     id: 'paris',
@@ -83,7 +83,7 @@ export const QUICK_PLACES: readonly LaunchLocation[] = [
     lat: 48.8566,
     lon: 2.3522,
     headingDeg: 335,
-    recommendedAltM: 6000,
+    recommendedAltM: 1800,
   },
   {
     id: 'chamonix',
@@ -92,7 +92,7 @@ export const QUICK_PLACES: readonly LaunchLocation[] = [
     lat: 45.9237,
     lon: 6.8694,
     headingDeg: 335,
-    recommendedAltM: 6000,
+    recommendedAltM: 1800,
   },
   {
     id: 'nice',
@@ -101,7 +101,7 @@ export const QUICK_PLACES: readonly LaunchLocation[] = [
     lat: 43.7102,
     lon: 7.262,
     headingDeg: 335,
-    recommendedAltM: 6000,
+    recommendedAltM: 1800,
   },
 ];
 
@@ -113,7 +113,7 @@ export const TERRITORIES: readonly LaunchLocation[] = [
     lat: 41.9192,
     lon: 8.7386,
     headingDeg: 335,
-    recommendedAltM: 6000,
+    recommendedAltM: 1800,
   },
   {
     id: 'guadeloupe',
@@ -122,7 +122,7 @@ export const TERRITORIES: readonly LaunchLocation[] = [
     lat: 16.241,
     lon: -61.533,
     headingDeg: 335,
-    recommendedAltM: 6000,
+    recommendedAltM: 1800,
   },
   {
     id: 'martinique',
@@ -131,7 +131,7 @@ export const TERRITORIES: readonly LaunchLocation[] = [
     lat: 14.616,
     lon: -61.058,
     headingDeg: 335,
-    recommendedAltM: 6000,
+    recommendedAltM: 1800,
   },
   {
     id: 'guyane',
@@ -140,7 +140,7 @@ export const TERRITORIES: readonly LaunchLocation[] = [
     lat: 4.9224,
     lon: -52.3135,
     headingDeg: 335,
-    recommendedAltM: 6000,
+    recommendedAltM: 1800,
   },
   {
     id: 'reunion',
@@ -149,7 +149,7 @@ export const TERRITORIES: readonly LaunchLocation[] = [
     lat: -20.8823,
     lon: 55.4504,
     headingDeg: 335,
-    recommendedAltM: 6000,
+    recommendedAltM: 1800,
   },
   {
     id: 'mayotte',
@@ -158,7 +158,7 @@ export const TERRITORIES: readonly LaunchLocation[] = [
     lat: -12.7806,
     lon: 45.2278,
     headingDeg: 335,
-    recommendedAltM: 6000,
+    recommendedAltM: 1800,
   },
   {
     id: 'wallis',
@@ -167,7 +167,7 @@ export const TERRITORIES: readonly LaunchLocation[] = [
     lat: -13.2825,
     lon: -176.1736,
     headingDeg: 335,
-    recommendedAltM: 6000,
+    recommendedAltM: 1800,
   },
   {
     id: 'saint-pierre',
@@ -176,7 +176,7 @@ export const TERRITORIES: readonly LaunchLocation[] = [
     lat: 46.7811,
     lon: -56.1764,
     headingDeg: 335,
-    recommendedAltM: 6000,
+    recommendedAltM: 1800,
   },
   {
     id: 'saint-martin',
@@ -185,7 +185,7 @@ export const TERRITORIES: readonly LaunchLocation[] = [
     lat: 18.0686,
     lon: -63.082,
     headingDeg: 335,
-    recommendedAltM: 6000,
+    recommendedAltM: 1800,
   },
   {
     id: 'saint-barthelemy',
@@ -194,7 +194,7 @@ export const TERRITORIES: readonly LaunchLocation[] = [
     lat: 17.8962,
     lon: -62.8498,
     headingDeg: 335,
-    recommendedAltM: 6000,
+    recommendedAltM: 1800,
   },
   {
     id: 'polynesie',
@@ -203,7 +203,7 @@ export const TERRITORIES: readonly LaunchLocation[] = [
     lat: -17.5516,
     lon: -149.5585,
     headingDeg: 335,
-    recommendedAltM: 6000,
+    recommendedAltM: 1800,
   },
   {
     id: 'nouvelle-caledonie',
@@ -212,7 +212,7 @@ export const TERRITORIES: readonly LaunchLocation[] = [
     lat: -22.2558,
     lon: 166.4505,
     headingDeg: 335,
-    recommendedAltM: 6000,
+    recommendedAltM: 1800,
   },
 ];
 
