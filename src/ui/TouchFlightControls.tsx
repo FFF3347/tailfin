@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type PointerEvent } from 'react';
 import { resetTouchFlightAxes, setTouchFlightAxes } from '@/simulation/flight-input';
 import './touch-flight-controls.css';
 
@@ -6,7 +6,7 @@ type StickKind = 'flight' | 'throttle';
 
 function VirtualStick({ kind, label }: { kind: StickKind; label: string }) {
   const pointer = useRef<number | null>(null);
-  const update = (event: React.PointerEvent<HTMLDivElement>) => {
+  const update = (event: PointerEvent<HTMLDivElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();
     const radius = Math.max(1, Math.min(rect.width, rect.height) * 0.38);
     const x = Math.max(-1, Math.min(1, (event.clientX - (rect.left + rect.width / 2)) / radius));
