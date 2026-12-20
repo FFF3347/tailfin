@@ -23,7 +23,7 @@ import type {
 import type { FlightNotice } from '@/ui/FlightToast';
 import { FlightHub, LoadingFlight } from '@/ui/FlightHub';
 import { preferences } from '@/platform/storage/preferences';
-import type { LaunchLocation } from '@/ui/LaunchScreen';
+import type { LaunchLocation } from '@/navigation/france-launch';
 
 function flyOver(handle: FlightRuntime, site: ReturnType<typeof findLandmarkById>, lens?: 6 | 7) {
   if (!site) return;
