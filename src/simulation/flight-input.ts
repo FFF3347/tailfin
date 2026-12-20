@@ -122,7 +122,10 @@ export function bindFlightInputListeners(params: {
   // Visible on touch devices: directional flight controls, throttle and rudder.
   // They feed the same key-state path as the physical keyboard.
   let touchControls: HTMLDivElement | null = null;
-  if (typeof navigator !== 'undefined' && (navigator.maxTouchPoints > 0 || 'ontouchstart' in window)) {
+  if (
+    typeof navigator !== 'undefined' &&
+    (navigator.maxTouchPoints > 0 || 'ontouchstart' in window)
+  ) {
     const host = domElement.parentElement;
     if (host) {
       touchControls = document.createElement('div');
@@ -148,13 +151,15 @@ export function bindFlightInputListeners(params: {
         </div>`;
       host.appendChild(touchControls);
       const releaseTouchKey = (event: Event) => {
-        const button = (event.currentTarget as HTMLButtonElement | null);
+        const button = event.currentTarget as HTMLButtonElement | null;
         const code = button?.dataset.flightKey;
         if (code) keysDown.delete(code);
         event.preventDefault();
         event.stopPropagation();
       };
-      for (const button of touchControls.querySelectorAll<HTMLButtonElement>('[data-flight-key]')) {
+      for (const button of touchControls.querySelectorAll<HTMLButtonElement>(
+        '[data-flight-key]',
+      )) {
         button.addEventListener('pointerdown', (event) => {
           if (!acceptsInput() || isPaused()) return;
           event.preventDefault();
@@ -163,7 +168,11 @@ export function bindFlightInputListeners(params: {
           if (!code) return;
           keysDown.add(code);
           pending.add(code);
-          try { button.setPointerCapture(event.pointerId); } catch { /* synthetic pointer */ }
+          try {
+            button.setPointerCapture(event.pointerId);
+          } catch {
+            // Ignore synthetic pointer events.
+          }
         });
         button.addEventListener('pointerup', releaseTouchKey);
         button.addEventListener('pointercancel', releaseTouchKey);
@@ -209,7 +218,9 @@ export function bindFlightInputListeners(params: {
     if (state.flaps && !last.flaps) onCycleFlaps();
     if (state.gear && !last.gear) gearOrFlaps();
     // Remember the raw down edge even on a diagonal so releasing yaw cannot trigger a drop.
-    if (state.aircraftAction && !last.aircraftAction && !state.dpadYaw) params.onAircraftAction?.();
+    if (state.aircraftAction && !last.aircraftAction && !state.dpadYaw) {
+      params.onAircraftAction?.();
+    }
     if (state.views && !last.views) onCycleCameraMode?.();
     return state;
   };
