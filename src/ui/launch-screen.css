@@ -25,8 +25,9 @@
 .tf-launch-panel-heading { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
 .tf-launch-panel-heading strong { display: block; margin-top: 7px; font-size: 16px; font-weight: 600; }
 .tf-launch-panel-heading small { color: #829ba8; font-size: 11px; text-align: right; }
-.tf-launch-map { display: block; width: min(100%, 520px); height: auto; max-height: 440px; margin: 12px auto 0; cursor: crosshair; outline: none; }
-.tf-launch-map:focus-visible { filter: drop-shadow(0 0 5px #f4b77c); }
+.tf-launch-map-button { display: block; width: min(100%, 520px); margin: 12px auto 0; padding: 0; border: 0; background: transparent; cursor: crosshair; }
+.tf-launch-map-button:focus-visible { outline: 2px solid #f4b77c; outline-offset: 4px; border-radius: 12px; }
+.tf-launch-map { display: block; width: 100%; height: auto; max-height: 440px; margin: 0 auto; outline: none; }
 .tf-launch-map-foot { display: flex; justify-content: space-between; color: #91aab5; font-size: 10px; padding: 0 5px 15px; }
 .tf-launch-quick { display: flex; flex-wrap: wrap; gap: 7px; padding: 0 2px 13px; }
 .tf-launch-quick button { padding: 7px 12px; border: 1px solid rgba(151, 182, 194, .18); border-radius: 999px; color: #dce8eb; background: rgba(5, 17, 27, .45); font-size: 10px; cursor: pointer; }
