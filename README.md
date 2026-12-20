@@ -55,6 +55,10 @@ Press <kbd>Esc</kbd> to open the flight menu. The globe switches between 13 inte
 
 > **Please don’t host Tailfin publicly with the default settings.** Some map data and place searches rely on free public services. Traffic from multiple players can strain providers’ servers and bandwidth, exceed [usage limits](docs/third-party.md) and disrupt service for others.
 
+## Browser compatibility
+
+Tailfin requires WebGPU. For the most reliable experience, use a current desktop Chrome or Edge browser with hardware acceleration enabled. iPhone and iPad Safari support remains experimental: some devices can return to the menu during flight startup and fail on a subsequent launch. The Apple-mobile startup path skips eager scene precompilation, but the live scene still uses the full rendering pipeline; this workaround does not guarantee stable iOS support. See [browser support and troubleshooting](docs/browser-support.md).
+
 ## Destinations
 
 With the local server running, select a photograph to fly over **Lofoten**, **Yellowstone** or **Manhattan**.

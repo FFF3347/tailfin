@@ -2,6 +2,14 @@
 
 [FlightDeck](../src/app/FlightDeck.tsx) translates a pilot’s choices into [commands](../src/contracts.ts). [createFlight](../src/app/create-flight.ts) owns one viewport and one simulation clock. An interactive frame and a [recorded frame](recording.md) use the same update path.
 
+## Viewport and render lifecycle
+
+[ThreeWebGPUViewport](../src/engine/three/ThreeWebGPUViewport.tsx) owns the WebGPU renderer, initialization, device-loss reporting, resize handling, animation-frame loop and teardown. [FlightDeck](../src/app/FlightDeck.tsx) supplies the setup callback; [createFlight](../src/app/create-flight.ts) builds the atmosphere, terrain, aircraft fleet and flight pipeline.
+
+[createFlightPipeline](../src/app/flight-pipeline.ts) renders the scene into a color-and-depth pass, composites volumetric clouds, adds bloom and applies FXAA. The flight setup reaches 90% before GPU scene preparation is necessarily complete. It then prepares city lighting and clouds and performs the first pipeline render. The normal animation loop starts after setup resolves. A 90% progress indicator therefore does not mean that all GPU work has finished.
+
+On Apple mobile browsers, [device detection](../src/engine/three/device-capabilities.ts) skips the eager `renderer.compileAsync()` step because it can stall on iOS WebGPU. The first live render still compiles and executes the full scene pipeline on demand; city lighting, cloud compositing, bloom, FXAA and scene resources are not removed by this workaround. Treat this as a compatibility mitigation, not proof of stable iPhone/iPad support. See [browser support](browser-support.md) for the current known limitation.
+
 ## One flight step
 
 1. The [session](../src/gameplay/session.ts) steps every actor. Only the controlled actor receives flight input and owns the camera. Its geographic position advances the current activity. A zero-duration step can redraw a paused view.
