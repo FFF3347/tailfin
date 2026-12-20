@@ -27,7 +27,7 @@ export const DEFAULT_FLIGHT_SETTINGS: FlightSettings = {
   cameraMode: 'chase',
   autopilot: true,
   region: 'swiss-alps',
-  targetAltitudeMeters: 7_000,
+  targetAltitudeMeters: 1_800,
   flaps: 0,
   radioStation: 'off',
   radioVolume: 0.55,
