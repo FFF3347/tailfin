@@ -33,7 +33,7 @@ const cleanCaptureMode = query.get('clean') === '1' || query.get('hud') === '0';
 export function App({ children }: { children: ReactNode }) {
   const [viewportControls] = useState(() => new ViewportControlStore());
   const [telemetry] = useState(() => new TelemetryStore());
-  const [hudVisible, setHudVisible] = useState(false);
+  const [hudVisible, setHudVisible] = useState(true);
   const [controlsOpen, setControlsOpen] = useState(false);
   const { isFullscreen, toggleFullscreen } = useStageBridge({
     viewportControls,
