@@ -8,29 +8,6 @@ export interface LaunchLocation {
   readonly recommendedAltM: number;
 }
 
-const MAP_POINTS = [
-  [78, 70],
-  [148, 48],
-  [220, 55],
-  [270, 77],
-  [330, 91],
-  [365, 142],
-  [350, 190],
-  [390, 240],
-  [380, 285],
-  [392, 310],
-  [370, 335],
-  [330, 360],
-  [245, 363],
-  [190, 342],
-  [145, 355],
-  [103, 318],
-  [68, 282],
-  [48, 225],
-  [58, 170],
-  [45, 122],
-] as const;
-
 export const QUICK_PLACES: readonly LaunchLocation[] = [
   {
     id: 'pau',
@@ -181,17 +158,6 @@ export const TERRITORIES: readonly LaunchLocation[] = [
   },
 ];
 
-function insidePolygon(x: number, y: number): boolean {
-  let inside = false;
-  for (let i = 0, j = MAP_POINTS.length - 1; i < MAP_POINTS.length; j = i++) {
-    const [xi, yi] = MAP_POINTS[i]!;
-    const [xj, yj] = MAP_POINTS[j]!;
-    const crosses = yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi;
-    if (crosses) inside = !inside;
-  }
-  return inside;
-}
-
 export function mapPointForCoordinates(lat: number, lon: number) {
   return { x: ((lon + 5.6) / 15.7) * 460, y: ((51.3 - lat) / 10.1) * 420 };
 }
@@ -215,9 +181,5 @@ export function isFrenchCoordinate(lat: number, lon: number): boolean {
   );
   const mainland = lat >= 41.2 && lat <= 51.3 && lon >= -5.6 && lon <= 10.1;
   const corsica = lat >= 41.2 && lat <= 43.1 && lon >= 8.4 && lon <= 9.7;
-  if (mainland && !corsica) {
-    const point = mapPointForCoordinates(lat, lon);
-    return insidePolygon(point.x, point.y);
-  }
-  return corsica || inBox;
+  return mainland || corsica || inBox;
 }
