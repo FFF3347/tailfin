@@ -106,6 +106,8 @@ export const messages = {
   },
   hud: {
     title: '飛行計器',
+    overMunicipality: '{{place}} 上空',
+    findingMunicipality: '自治体を検索中…',
     shortcuts: 'クイック操作',
     terrain: '地形保護',
     loading: '{{place}} を読み込み中',
