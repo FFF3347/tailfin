@@ -1,5 +1,9 @@
 import type { MouseEvent } from 'react';
-import { mapPointForCoordinates, type LaunchLocation } from '@/navigation/france-launch';
+import {
+  isMapPointInside,
+  mapPointForCoordinates,
+  type LaunchLocation,
+} from '@/navigation/france-launch';
 import './launch-screen.css';
 
 interface FranceLaunchMapProps {
@@ -29,6 +33,7 @@ export function FranceLaunchMap({ selected, onSelect }: FranceLaunchMapProps) {
     }
     const x = ((event.clientX - rect.left) / rect.width) * 460;
     const y = ((event.clientY - rect.top) / rect.height) * 420;
+    if (!isMapPointInside(x, y)) return;
     const lon = -5.6 + (x / 460) * 15.7;
     const lat = 51.3 - (y / 420) * 10.1;
     onSelect({
