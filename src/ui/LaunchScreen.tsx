@@ -3,13 +3,12 @@ import { parseCoordinates } from '@/navigation';
 import {
   isFrenchCoordinate,
   QUICK_PLACES,
-  readLastLocation,
-  saveLastLocation,
   TERRITORIES,
   type LaunchLocation,
 } from '@/navigation/france-launch';
 import { useUi } from '@/i18n/LanguageProvider';
 import { FranceLaunchMap } from './FranceLaunchMap';
+import { preferences } from '@/platform/storage/preferences';
 import './launch-screen.css';
 
 interface NominatimPlace {
@@ -33,7 +32,7 @@ interface LaunchScreenProps {
 
 export function LaunchScreen({ onLaunch }: LaunchScreenProps) {
   const { t } = useUi();
-  const [selected, setSelected] = useState<LaunchLocation | null>(readLastLocation);
+  const [selected, setSelected] = useState<LaunchLocation | null>(() => preferences.launchLocation.read());
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<LaunchLocation[]>([]);
   const [searching, setSearching] = useState(false);
@@ -124,7 +123,7 @@ export function LaunchScreen({ onLaunch }: LaunchScreenProps) {
 
   function confirm() {
     if (!selected) return;
-    saveLastLocation(selected);
+    preferences.launchLocation.write(selected);
     onLaunch(selected);
   }
 
