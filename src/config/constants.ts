@@ -27,7 +27,7 @@ export const DEFAULT_FLIGHT_SETTINGS: FlightSettings = {
   cameraMode: 'chase',
   autopilot: true,
   region: 'swiss-alps',
-  targetAltitudeMeters: 1_800,
+  targetAltitudeMeters: 10_000, // Start above the default golden-cumulus cloud layer.
   flaps: 0,
   radioStation: 'off',
   radioVolume: 0.55,
