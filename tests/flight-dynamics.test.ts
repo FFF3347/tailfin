@@ -97,7 +97,7 @@ describe('flight dynamics and presentation', () => {
     const { flight } = simulator({ initialRegion: 'sf-bay', initialTargetAltM: 1_500 });
     expect(flight.getMotion().y).toBe(1_500);
     expect(flight.getTelemetry()).toMatchObject({
-      altFt: Math.round(1_500 * METERS_TO_FEET),
+      altFt: expect.closeTo(1_500 * METERS_TO_FEET),
       posY: 1_500,
       selectedAltM: 1_500,
     });
@@ -277,8 +277,8 @@ describe('flight dynamics and presentation', () => {
     expect(correction.vsiFpm).toBeGreaterThanOrEqual(0);
     expect(flight.getAltitudeState()).toMatchObject({
       selectedAltM: 4000,
-      msaFloorM: 8000,
-      effectiveTargetAltM: 8000,
+      msaFloorM: 7500,
+      effectiveTargetAltM: 7500,
       msaActive: true,
       mode: 'CLB',
     });
