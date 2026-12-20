@@ -147,7 +147,7 @@ function readAltitude(fields: ReadonlyMap<string, string>) {
   if (
     actual === undefined ||
     actual === alt ||
-    clamp(actual, ALTITUDE_MIN_M, ALTITUDE_MAX_M) !== alt
+    snapTargetAltitudeM(actual) !== alt
   )
     return;
   return actual;
