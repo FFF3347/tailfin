@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Button } from '@ui-sdk/react/button';
 import { parseCoordinates } from '@/navigation';
 import {
   isFrenchCoordinate,
@@ -165,14 +166,13 @@ export function LaunchScreen({ onLaunch }: LaunchScreenProps) {
 
             <div className="tf-launch-quick" aria-label="Destinations rapides">
               {QUICK_PLACES.map((place) => (
-                <button
+                <Button
                   key={place.id}
-                  type="button"
                   className={selected?.id === place.id ? 'is-selected' : ''}
                   onClick={() => setSelected(place)}
                 >
                   {place.name}
-                </button>
+                </Button>
               ))}
             </div>
 
@@ -199,12 +199,7 @@ export function LaunchScreen({ onLaunch }: LaunchScreenProps) {
                   <strong>Un lieu précis ?</strong>
                 </div>
               </div>
-              <form
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  void searchPlaces();
-                }}
-              >
+              <div>
                 <label htmlFor="tf-launch-search">Ville, village, site ou coordonnées GPS</label>
                 <div className="tf-launch-search-row">
                   <input
@@ -212,24 +207,29 @@ export function LaunchScreen({ onLaunch }: LaunchScreenProps) {
                     value={query}
                     onChange={(event) => setQuery(event.target.value)}
                     placeholder="Ex. Pau, Mont Blanc, 43.29, -0.37"
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') {
+                        event.preventDefault();
+                        void searchPlaces();
+                      }
+                    }}
                   />
-                  <button
-                    type="submit"
+                  <Button
                     disabled={searching || !query.trim()}
                     aria-label={t('atlas.submit')}
+                    onClick={() => void searchPlaces()}
                   >
                     {searching ? '…' : '⌕'}
                   </button>
                 </div>
-              </form>
+              </div>
 
               {error && <output className="tf-launch-error">{error}</output>}
 
               {results.length > 0 && (
                 <div className="tf-launch-results" aria-label="Résultats de recherche">
                   {results.map((place) => (
-                    <button
-                      type="button"
+                    <Button
                       key={place.id}
                       className={selected?.id === place.id ? 'is-selected' : ''}
                       onClick={() => setSelected(place)}
@@ -258,8 +258,7 @@ export function LaunchScreen({ onLaunch }: LaunchScreenProps) {
               ) : (
                 <p>Sélectionnez un point sur la carte ou recherchez une destination.</p>
               )}
-              <button
-                type="button"
+              <Button
                 className="tf-launch-start"
                 disabled={!selected}
                 onClick={confirm}
