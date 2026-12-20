@@ -65,7 +65,7 @@ function Gauge({
   return (
     <div
       className="tf-gauge"
-      role="img"
+      role="group"
       aria-label={label + ': ' + value + ' ' + unit + '. ' + detail}
     >
       <small>{label}</small>
