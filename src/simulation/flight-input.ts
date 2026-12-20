@@ -8,12 +8,12 @@ import type { MotionControls } from './flight-model';
 
 let touchAxes: GamepadFlightAxes = { rollAxis: 0, pitchAxis: 0, rudderAxis: 0, throttleAxis: 0 };
 
-export function setTouchFlightAxes(axes: GamepadFlightAxes): void {
+export function setTouchFlightAxes(axes: Partial<GamepadFlightAxes>): void {
   touchAxes = {
-    rollAxis: clamp(axes.rollAxis, -1, 1),
-    pitchAxis: clamp(axes.pitchAxis, -1, 1),
-    rudderAxis: clamp(axes.rudderAxis, -1, 1),
-    throttleAxis: clamp(axes.throttleAxis, -1, 1),
+    rollAxis: clamp(axes.rollAxis ?? touchAxes.rollAxis, -1, 1),
+    pitchAxis: clamp(axes.pitchAxis ?? touchAxes.pitchAxis, -1, 1),
+    rudderAxis: clamp(axes.rudderAxis ?? touchAxes.rudderAxis, -1, 1),
+    throttleAxis: clamp(axes.throttleAxis ?? touchAxes.throttleAxis, -1, 1),
   };
 }
 
