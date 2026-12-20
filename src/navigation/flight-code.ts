@@ -144,12 +144,7 @@ function readAltitude(fields: ReadonlyMap<string, string>) {
   const alt = scalar(fields.get('alt'), ALTITUDE_MIN_M, ALTITUDE_MAX_M);
   if (!fields.has('actualAlt')) return alt;
   const actual = scalar(fields.get('actualAlt'), HARD_TERRAIN_FLOOR_M, MANUAL_CEILING_M);
-  if (
-    actual === undefined ||
-    actual === alt ||
-    snapTargetAltitudeM(actual) !== alt
-  )
-    return;
+  if (actual === undefined || actual === alt || snapTargetAltitudeM(actual) !== alt) return;
   return actual;
 }
 
