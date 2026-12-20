@@ -8,8 +8,6 @@ export interface LaunchLocation {
   readonly recommendedAltM: number;
 }
 
-const STORAGE_KEY = 'tailfin.last-launch-location';
-
 const MAP_POINTS = [
   [78, 70],
   [148, 48],
@@ -19,8 +17,10 @@ const MAP_POINTS = [
   [365, 142],
   [350, 190],
   [390, 240],
-  [365, 292],
-  [315, 345],
+  [380, 285],
+  [392, 310],
+  [370, 335],
+  [330, 360],
   [245, 363],
   [190, 342],
   [145, 355],
