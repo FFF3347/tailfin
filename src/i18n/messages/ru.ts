@@ -109,6 +109,8 @@ export const messages = {
   },
   hud: {
     title: 'Пилотажные приборы',
+    overMunicipality: 'Над {{place}}',
+    findingMunicipality: 'Поиск населённого пункта…',
     shortcuts: 'Быстрые действия',
     terrain: 'Рельеф',
     loading: 'Загрузка · {{place}}',
