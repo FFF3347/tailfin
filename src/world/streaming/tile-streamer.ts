@@ -21,6 +21,29 @@ export type ColorTileImage = ImageBitmap | HTMLCanvasElement;
 
 const MISSING_CACHE_LIMIT = 1_024;
 
+export interface TileRuntimeBudget {
+  readonly maxConcurrentRequests: number;
+  readonly demCacheEntries: number;
+  readonly colorCacheEntries: number;
+}
+
+/** Keep decoded terrain and imagery memory bounded on compact touch devices. */
+export function resolveTileRuntimeBudget(input: {
+  readonly maxTouchPoints: number;
+  readonly viewportWidth: number;
+  readonly viewportHeight: number;
+}): TileRuntimeBudget {
+  const compactTouch =
+    input.maxTouchPoints > 0 && Math.min(input.viewportWidth, input.viewportHeight) <= 900;
+  return compactTouch
+    ? { maxConcurrentRequests: 8, demCacheEntries: 320, colorCacheEntries: 1280 }
+    : {
+        maxConcurrentRequests: MAX_CONCURRENT_REQUESTS,
+        demCacheEntries: DEM_CACHE_MAX_ENTRIES,
+        colorCacheEntries: COLOR_CACHE_MAX_ENTRIES,
+      };
+}
+
 class LruMap<K, V> {
   private readonly map = new Map<K, V>();
   private readonly maxSize: number;
@@ -93,11 +116,9 @@ export class RealEarthTileLoader {
   private epochAbort = new AbortController();
   private epoch = 0;
 
-  private readonly demCache = new LruMap<string, Float32Array>(DEM_CACHE_MAX_ENTRIES);
-  private readonly colorCache = new LruMap<string, ColorTileImage>(
-    COLOR_CACHE_MAX_ENTRIES,
-    closeColorTileImage,
-  );
+  private readonly runtimeBudget: TileRuntimeBudget;
+  private readonly demCache: LruMap<string, Float32Array>;
+  private readonly colorCache: LruMap<string, ColorTileImage>;
   private readonly fallbackElevations = new WeakSet<Float32Array>();
   private readonly fallbackColorImages = new WeakSet<ColorTileImage>();
   private readonly missingDemKeys = new Set<string>();
@@ -125,6 +146,15 @@ export class RealEarthTileLoader {
   public failedTiles = 0;
 
   constructor() {
+    const browserNavigator = typeof navigator === 'undefined' ? undefined : navigator;
+    const browserWindow = typeof window === 'undefined' ? undefined : window;
+    this.runtimeBudget = resolveTileRuntimeBudget({
+      maxTouchPoints: browserNavigator?.maxTouchPoints ?? 0,
+      viewportWidth: browserWindow?.innerWidth ?? Number.POSITIVE_INFINITY,
+      viewportHeight: browserWindow?.innerHeight ?? Number.POSITIVE_INFINITY,
+    });
+    this.demCache = new LruMap(this.runtimeBudget.demCacheEntries);
+    this.colorCache = new LruMap(this.runtimeBudget.colorCacheEntries, closeColorTileImage);
     this.demScratchCanvas = document.createElement('canvas');
     this.demScratchCanvas.width = TILE_PX;
     this.demScratchCanvas.height = TILE_PX;
@@ -245,7 +275,7 @@ export class RealEarthTileLoader {
       const cancel = () => {
         resolve(null);
       };
-      if (this.activeRequests < MAX_CONCURRENT_REQUESTS) {
+      if (this.activeRequests < this.runtimeBudget.maxConcurrentRequests) {
         run();
       } else {
         this.queue.push({ run, cancel });
