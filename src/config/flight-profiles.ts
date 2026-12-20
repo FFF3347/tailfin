@@ -75,7 +75,7 @@ export const LIGHT_CRUISE = {
   pitch: { curve: 'assisted', climbDeg: 8.5, descentDeg: 6.2, exponent: 0.55 },
   longitudinal: {
     noseUp: 27,
-    noseDown: 21,
+    noseDown: 35,
     rate: 22,
     acceleration: 76,
     ramp: 0.48,
@@ -116,7 +116,7 @@ export const HEAVY_CRUISE = {
   pitch: { curve: 'path', trimRad: 0.024 },
   longitudinal: {
     noseUp: 16,
-    noseDown: 12,
+    noseDown: 30,
     rate: 8,
     acceleration: 24,
     ramp: 0.72,
