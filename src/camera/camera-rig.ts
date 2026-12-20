@@ -323,10 +323,8 @@ export function createCameraRig(initialProfile: CameraProfile): CameraRigHandle 
       const baseLen = Math.hypot(0, 2.6, 15.8);
       const overhead = THREE.MathUtils.smoothstep(orbitPitchOffset, 0.06, 0.73);
       const baseDist = baseLen * orbitZoomScale * (1 + 0.105 * overhead);
-      const baseAz = 0;
       const baseEl = clamp(Math.asin(3.05 / baseLen) + orbitPitchOffset, -0.35, 0.92);
 
-      const cosEl = Math.cos(baseEl);
       desiredOffset
         .set(
           0,
