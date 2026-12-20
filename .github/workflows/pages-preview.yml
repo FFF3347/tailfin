@@ -16,7 +16,6 @@ jobs:
     timeout-minutes: 15
     env:
       HUSKY: '0'
-      VITE_PUBLIC_PREVIEW: '1'
     steps:
       - uses: actions/checkout@v4
         with:
@@ -29,14 +28,11 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm run typecheck
       - run: pnpm exec vite build
-      - name: Exclude external imagery and preserve credits
+      - name: Preserve license and third-party credits
         run: |
-          rm -rf dist/assets/atlas dist/tailfin-flight.jpg
           cp LICENSE dist/LICENSE
           cp docs/third-party.md dist/third-party.md
           cp README-GAME-DOCK.md dist/README-GAME-DOCK.md
-          grep -q 'Content-Security-Policy' dist/index.html
-          grep -q 'Procedural scenery' dist/index.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
