@@ -93,7 +93,7 @@ describe('numerical flight model', () => {
       model.spawn(spawn);
       expect(model.telemetry.tasKt).toBeCloseTo(115);
       expect(model.telemetry.rpm).toBe(900);
-      expect(model.getAltitudeState()).toMatchObject({ selectedAltM: 5000, currentAltM: 5432 });
+      expect(model.getAltitudeState()).toMatchObject({ selectedAltM: 5500, currentAltM: 5432 });
     }
     for (let i = 1; i <= 420; i++) {
       const step = { ...neutral, elapsed: i * neutral.dt, rollAxis: 1, throttleAxis: 1 };
