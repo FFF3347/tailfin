@@ -216,6 +216,10 @@ export const TERRITORIES: readonly LaunchLocation[] = [
   },
 ];
 
+export function isMapPointInside(x: number, y: number): boolean {
+  return insidePolygon(x, y);
+}
+
 export function mapPointForCoordinates(lat: number, lon: number) {
   return { x: ((lon + 5.6) / 15.7) * 460, y: ((51.3 - lat) / 10.1) * 420 };
 }
