@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Button } from '@ui-sdk/react/button';
+import { Input } from '@ui-sdk/react/input';
 import { parseCoordinates } from '@/navigation';
 import {
   isFrenchCoordinate,
@@ -201,10 +202,10 @@ export function LaunchScreen({ onLaunch }: LaunchScreenProps) {
               <div>
                 <label htmlFor="tf-launch-search">Ville, village, site ou coordonnées GPS</label>
                 <div className="tf-launch-search-row">
-                  <input
+                  <Input
                     id="tf-launch-search"
                     value={query}
-                    onChange={(event) => setQuery(event.target.value)}
+                    onValueChange={setQuery}
                     placeholder="Ex. Pau, Mont Blanc, 43.29, -0.37"
                     onKeyDown={(event) => {
                       if (event.key === 'Enter') {
