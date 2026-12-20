@@ -257,11 +257,7 @@ export function LaunchScreen({ onLaunch }: LaunchScreenProps) {
               ) : (
                 <p>Sélectionnez un point sur la carte ou recherchez une destination.</p>
               )}
-              <Button
-                className="tf-launch-start"
-                disabled={!selected}
-                onClick={confirm}
-              >
+              <Button className="tf-launch-start" disabled={!selected} onClick={confirm}>
                 {t('atlas.fly')} <span>→</span>
               </Button>
             </div>
