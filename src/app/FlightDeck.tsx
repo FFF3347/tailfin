@@ -125,7 +125,7 @@ export default function FlightDeck({ initialLocation }: { initialLocation?: Laun
         initialQuality: preferences.quality.read(),
         onQuality: setQuality,
         onRadioState: setRadio,
-      });
+      }, initialLocation);
       if (!ctx.disposables.isDisposed) {
         if (shared === null) {
           notify({ type: 'flyby', reason: 'invalid' });
@@ -142,6 +142,17 @@ export default function FlightDeck({ initialLocation }: { initialLocation?: Laun
           }
         }
         if (ctx.disposables.isDisposed) return handle.controller;
+        if (initialLocation) {
+          handle.teleportToLocation({
+            id: initialLocation.id,
+            lat: initialLocation.lat,
+            lon: initialLocation.lon,
+            label: initialLocation.name,
+            regionTag: initialLocation.subtitle,
+            headingDeg: initialLocation.headingDeg,
+            recommendedAltM: initialLocation.recommendedAltM,
+          });
+        }
         handleRef.current = handle;
         setReady(handle);
       }
