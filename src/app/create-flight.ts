@@ -1,5 +1,6 @@
 import type { ViewportControlStore } from '@engine/core/viewport-controls';
 import { precompileSceneAsync, yieldToMain } from '@engine/three/asset-loader';
+import { isAppleMobileDevice } from '@engine/three/device-capabilities';
 import type { ThreeWebGPUContext, ThreeWebGPUController } from '@engine/three/ThreeWebGPUViewport';
 import { createFlightPipeline } from './flight-pipeline';
 import * as THREE from 'three/webgpu';
@@ -413,7 +414,8 @@ export async function createFlight(
   ctx.setTelemetryExtra({ entities: lastReportedTileCount, entityLabel: 'earth tiles' });
 
   viewportControls.setLoadingProgress(0.9);
-  await precompileSceneAsync(renderer, scene, camera, disposables);
+  // iOS WebGPU can stall in compileAsync; let its first live render compile on demand.
+  if (!isAppleMobileDevice()) await precompileSceneAsync(renderer, scene, camera, disposables);
   if (!disposables.isDisposed) {
     terrain.renderCityLighting(renderer, camera);
     atmosphere.updateCloudPass?.(renderer, camera, null);
