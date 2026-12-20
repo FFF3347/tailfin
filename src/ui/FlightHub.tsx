@@ -90,26 +90,26 @@ function Instruments({ params, telemetry: f }: OptionProps) {
     const timer = window.setTimeout(() => {
       void (async () => {
         try {
-        const url = `https://photon.komoot.io/reverse?lat=${latitudeCell}&lon=${longitudeCell}`;
-        const response = await fetch(url, {
-          signal: controller.signal,
-          headers: { Accept: 'application/json' },
-        });
-        if (!response.ok) throw new Error('Reverse geocoding unavailable');
-        const result: unknown = await response.json();
-        const feature = (result as { features?: Array<{ properties?: Record<string, unknown> }> })
-          .features?.[0];
-        const properties = feature?.properties;
-        const name = [
-          properties?.['city'],
-          properties?.['town'],
-          properties?.['village'],
-          properties?.['municipality'],
-          properties?.['locality'],
-        ].find((value): value is string => typeof value === 'string' && value.trim().length > 0);
-        if (!controller.signal.aborted && name) {
-          setMunicipality({ key: cellKey, name });
-        }
+          const url = `https://photon.komoot.io/reverse?lat=${latitudeCell}&lon=${longitudeCell}`;
+          const response = await fetch(url, {
+            signal: controller.signal,
+            headers: { Accept: 'application/json' },
+          });
+          if (!response.ok) throw new Error('Reverse geocoding unavailable');
+          const result: unknown = await response.json();
+          const feature = (result as { features?: Array<{ properties?: Record<string, unknown> }> })
+            .features?.[0];
+          const properties = feature?.properties;
+          const name = [
+            properties?.['city'],
+            properties?.['town'],
+            properties?.['village'],
+            properties?.['municipality'],
+            properties?.['locality'],
+          ].find((value): value is string => typeof value === 'string' && value.trim().length > 0);
+          if (!controller.signal.aborted && name) {
+            setMunicipality({ key: cellKey, name });
+          }
         } catch {
           // Keep the existing location label when reverse geocoding is unavailable.
         }
