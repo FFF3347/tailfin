@@ -121,7 +121,7 @@ function Instruments({ params, telemetry: f }: OptionProps) {
       <div className="tf-hud-location">
         <span>{format.location(f.locationLabel)}</span>
         <small className="tf-hud-commune">
-          {commune ? `Au-dessus de ${commune}` : 'Commune en cours de recherche…'}
+          {commune ? t('hud.overMunicipality', { place: commune }) : t('hud.findingMunicipality')}
         </small>
         <small>{aircraftName(params.aircraft).toUpperCase()}</small>
       </div>
