@@ -137,35 +137,35 @@ export function LaunchScreen({ onLaunch }: LaunchScreenProps) {
         <header className="tf-launch-header">
           <img src={import.meta.env.BASE_URL + 'tailfin.svg'} alt="Tailfin" />
           <span>
-            TAILFIN <i>FLIGHT SIMULATOR</i>
+            {t('launch.brand', { defaultValue: 'TAILFIN' })} <i>{t('launch.product', { defaultValue: 'FLIGHT SIMULATOR' })}</i>
           </span>
-          <span className="tf-launch-region">FRANCE · OUTRE-MER</span>
+          <span className="tf-launch-region">{t('launch.region', { defaultValue: 'FRANCE · OUTRE-MER' })}</span>
         </header>
 
         <section className="tf-launch-intro">
-          <p className="tf-launch-eyebrow">YOUR NEXT FLIGHT STARTS HERE</p>
-          <h1>Choisissez votre point de départ.</h1>
-          <p>De la pointe bretonne aux Alpes, de la Corse aux territoires ultramarins.</p>
+          <p className="tf-launch-eyebrow">{t('launch.eyebrow', { defaultValue: 'YOUR NEXT FLIGHT STARTS HERE' })}</p>
+          <h1>{t('launch.heading', { defaultValue: 'Choisissez votre point de départ.' })}</h1>
+          <p>{t('launch.intro', { defaultValue: 'De la pointe bretonne aux Alpes, de la Corse aux territoires ultramarins.' })}</p>
         </section>
 
         <section className="tf-launch-grid">
           <div className="tf-launch-map-panel">
             <div className="tf-launch-panel-heading">
               <div>
-                <span>01 / CARTE</span>
-                <strong>France métropolitaine</strong>
+                <span>{t('launch.mapSection', { defaultValue: '01 / CARTE' })}</span>
+                <strong>{t('launch.metropolitanFrance', { defaultValue: 'France métropolitaine' })}</strong>
               </div>
-              <small>Cliquer sur la carte pour choisir</small>
+              <small>{t('launch.mapHint', { defaultValue: 'Cliquer sur la carte pour choisir' })}</small>
             </div>
 
             <FranceLaunchMap selected={selected} onSelect={setSelected} />
 
             <div className="tf-launch-map-foot">
-              <span>◉ Sélection libre</span>
-              <span>Corse et outre-mer ci-dessous</span>
+              <span>{t('launch.freeSelection', { defaultValue: '◉ Sélection libre' })}</span>
+              <span>{t('launch.overseasHint', { defaultValue: 'Corse et outre-mer ci-dessous' })}</span>
             </div>
 
-            <div className="tf-launch-quick" aria-label="Destinations rapides">
+            <div className="tf-launch-quick" aria-label={t('launch.quickDestinations', { defaultValue: 'Destinations rapides' })}>
               {QUICK_PLACES.map((place) => (
                 <Button
                   key={place.id}
@@ -195,18 +195,18 @@ export function LaunchScreen({ onLaunch }: LaunchScreenProps) {
             <div className="tf-launch-search">
               <div className="tf-launch-panel-heading">
                 <div>
-                  <span>02 / RECHERCHE</span>
-                  <strong>Un lieu précis ?</strong>
+                  <span>{t('launch.searchSection', { defaultValue: '02 / RECHERCHE' })}</span>
+                  <strong>{t('launch.specificPlace', { defaultValue: 'Un lieu précis ?' })}</strong>
                 </div>
               </div>
               <div>
-                <label htmlFor="tf-launch-search">Ville, village, site ou coordonnées GPS</label>
+                <label htmlFor="tf-launch-search">{t('launch.searchLabel', { defaultValue: 'Ville, village, site ou coordonnées GPS' })}</label>
                 <div className="tf-launch-search-row">
                   <Input
                     id="tf-launch-search"
                     value={query}
                     onValueChange={setQuery}
-                    placeholder="Ex. Pau, Mont Blanc, 43.29, -0.37"
+                    placeholder={t('launch.searchPlaceholder', { defaultValue: 'Ex. Pau, Mont Blanc, 43.29, -0.37' })}
                     onKeyDown={(event) => {
                       if (event.key === 'Enter') {
                         event.preventDefault();
@@ -227,7 +227,7 @@ export function LaunchScreen({ onLaunch }: LaunchScreenProps) {
               {error && <output className="tf-launch-error">{error}</output>}
 
               {results.length > 0 && (
-                <div className="tf-launch-results" aria-label="Résultats de recherche">
+                <div className="tf-launch-results" aria-label={t('launch.searchResults', { defaultValue: 'Résultats de recherche' })}>
                   {results.map((place) => (
                     <Button
                       key={place.id}
@@ -246,7 +246,7 @@ export function LaunchScreen({ onLaunch }: LaunchScreenProps) {
             </div>
 
             <div className="tf-launch-selected">
-              <span>03 / POINT DE DÉPART</span>
+              <span>{t('launch.selectedSection', { defaultValue: '03 / POINT DE DÉPART' })}</span>
               {selected ? (
                 <>
                   <strong>{selected.name}</strong>
@@ -256,7 +256,7 @@ export function LaunchScreen({ onLaunch }: LaunchScreenProps) {
                   </small>
                 </>
               ) : (
-                <p>Sélectionnez un point sur la carte ou recherchez une destination.</p>
+                <p>{t('launch.selectPrompt', { defaultValue: 'Sélectionnez un point sur la carte ou recherchez une destination.' })}</p>
               )}
               <Button className="tf-launch-start" disabled={!selected} onClick={confirm}>
                 {t('atlas.fly')} <span>→</span>
@@ -266,8 +266,8 @@ export function LaunchScreen({ onLaunch }: LaunchScreenProps) {
         </section>
 
         <footer className="tf-launch-footer">
-          <span>TAILFIN · WORLD FLIGHT SIMULATOR</span>
-          <span>Recherche géographique © OpenStreetMap contributors</span>
+          <span>{t('launch.footerBrand', { defaultValue: 'TAILFIN · WORLD FLIGHT SIMULATOR' })}</span>
+          <span>{t('launch.osmCredit', { defaultValue: 'Recherche géographique © OpenStreetMap contributors' })}</span>
         </footer>
       </div>
     </main>
