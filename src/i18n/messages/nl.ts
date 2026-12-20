@@ -110,6 +110,8 @@ export const messages = {
   },
   hud: {
     title: 'Vlieginstrumenten',
+    overMunicipality: 'Boven {{place}}',
+    findingMunicipality: 'Gemeente zoeken…',
     shortcuts: 'Sneltoetsen',
     terrain: 'Terreingrens',
     loading: '{{place}} laden',
