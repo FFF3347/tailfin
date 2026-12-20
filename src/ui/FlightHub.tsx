@@ -63,10 +63,7 @@ function Gauge({
 }) {
   const angle = -135 + Math.max(0, Math.min(1, ratio)) * 270;
   return (
-    <section
-      className="tf-gauge"
-      aria-label={label + ': ' + value + ' ' + unit + '. ' + detail}
-    >
+    <section className="tf-gauge" aria-label={label + ': ' + value + ' ' + unit + '. ' + detail}>
       <small>{label}</small>
       <div className="tf-gauge-dial">
         <span
