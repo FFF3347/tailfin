@@ -1,6 +1,5 @@
 import { clamp, damp, wrapAngleRad } from '@engine/core/math';
 import {
-  CRUISE_ALTITUDE_FT,
   CRUISE_ALTITUDE_METERS,
   CRUISE_ISA_OAT_C,
   METERS_TO_FEET,
