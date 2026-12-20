@@ -58,7 +58,10 @@ export function FranceLaunchMap({ selected, onSelect }: FranceLaunchMapProps) {
   return (
     <Button
       className="tf-launch-map-button"
-      aria-label={t('launch.mapAccessibleLabel', { defaultValue: 'Carte interactive de France métropolitaine. Cliquez pour choisir votre point de départ.' })}
+      aria-label={t('launch.mapAccessibleLabel', {
+        defaultValue:
+          'Carte interactive de France métropolitaine. Cliquez pour choisir votre point de départ.',
+      })}
       onClick={chooseMapPoint}
     >
       <svg className="tf-launch-map" viewBox="0 0 460 420" aria-hidden="true" focusable="false">
