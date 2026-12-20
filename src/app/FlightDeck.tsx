@@ -23,6 +23,7 @@ import type {
 import type { FlightNotice } from '@/ui/FlightToast';
 import { FlightHub, LoadingFlight } from '@/ui/FlightHub';
 import { preferences } from '@/platform/storage/preferences';
+import type { LaunchLocation } from '@/ui/LaunchScreen';
 
 function flyOver(handle: FlightRuntime, site: ReturnType<typeof findLandmarkById>, lens?: 6 | 7) {
   if (!site) return;
@@ -30,7 +31,7 @@ function flyOver(handle: FlightRuntime, site: ReturnType<typeof findLandmarkById
   if (lens) handle.setShot(lens);
 }
 
-export default function FlightDeck() {
+export default function FlightDeck({ initialLocation }: { initialLocation?: LaunchLocation }) {
   const { viewportControls } = useFlightContext();
   const [shared] = useState(() => sharedFlyby(location));
   const [params] = useState<FlightSettings>(() => ({
@@ -146,7 +147,7 @@ export default function FlightDeck() {
       }
       return handle.controller;
     },
-    [viewportControls, params, notify, shared],
+    [viewportControls, params, notify, shared, initialLocation],
   );
   return (
     <>
