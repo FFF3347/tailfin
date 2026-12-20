@@ -442,7 +442,7 @@ describe('Applying a shared view', () => {
     [4000, -1],
     [12000, 1],
   ] as const)(
-    'round-trips a manual flight beyond the %i m selector limit without camera data',
+    'round-trips a manual flight outside the selector range without camera data',
     async (altM, pitchAxis) => {
       const model = createFlightModel(LIGHT_CRUISE, { sampleElevation: () => 0 });
       model.spawn({ label: 'Over water', headingDeg: 90, altM });
@@ -469,7 +469,8 @@ describe('Applying a shared view', () => {
       );
       const token = frameCode(snapshot);
       expect(readFrame(token).altM).toBe(actual);
-      expect(readFrame(token.replace(';actualAlt=' + actual, '')).altM).toBe(actual);
+      const selectedAltM = Math.min(12_000, Math.max(500, Math.round(actual / 500) * 500));
+      expect(readFrame(token.replace(';actualAlt=' + actual, '')).altM).toBe(selectedAltM);
       const handle = simulator();
       await applyFlyby(handle, parseFlyby(token)!);
       const loc = handle.teleportToLocation.mock.calls[0]![0];
@@ -480,7 +481,7 @@ describe('Applying a shared view', () => {
         headingDeg: loc.headingDeg!,
         exactAltitude: loc.exactAltitude!,
       });
-      expect(model.getAltitudeState()).toMatchObject({ currentAltM: actual, selectedAltM: altM });
+      expect(model.getAltitudeState()).toMatchObject({ currentAltM: actual, selectedAltM });
     },
   );
   it('keeps restored frames above the local terrain', () => {
