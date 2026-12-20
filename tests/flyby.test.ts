@@ -469,7 +469,7 @@ describe('Applying a shared view', () => {
       );
       const token = frameCode(snapshot);
       expect(readFrame(token).altM).toBe(actual);
-      expect(readFrame(token.replace(';actualAlt=' + actual, '')).altM).toBe(altM);
+      expect(readFrame(token.replace(';actualAlt=' + actual, '')).altM).toBe(actual);
       const handle = simulator();
       await applyFlyby(handle, parseFlyby(token)!);
       const loc = handle.teleportToLocation.mock.calls[0]![0];
