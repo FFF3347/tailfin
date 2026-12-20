@@ -121,7 +121,7 @@ describe('Portable Flyby', () => {
     };
     const href = flybyLink(origin, { kind: 'view', frame: extra });
     expect(code).toBe(
-      'tf:version=1;lat=68.10643;lon=13.24512;alt=6100;hdg=199.98;aircraft=a350-1000;shot=7;weather=golden-cumulus;cloud=0.73;sunEl=-2.5;sunAz=245;yaw=0.217;pitch=-0.29;zoom=0.65;targetX=-3842.2;targetZ=5029;fov=24.735;elev=120.6',
+      'tf:version=1;lat=68.10643;lon=13.24512;alt=6000;actualAlt=6100;hdg=199.98;aircraft=a350-1000;shot=7;weather=golden-cumulus;cloud=0.73;sunEl=-2.5;sunAz=245;yaw=0.217;pitch=-0.29;zoom=0.65;targetX=-3842.2;targetZ=5029;fov=24.735;elev=120.6',
     );
     expect(href).toBe(queryLink(code));
     expect([...new URL(href).searchParams]).toEqual([['flight', code]]);
