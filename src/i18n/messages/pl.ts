@@ -109,6 +109,8 @@ export const messages = {
   },
   hud: {
     title: 'Przyrządy pokładowe',
+    overMunicipality: 'Nad {{place}}',
+    findingMunicipality: 'Wyszukiwanie miejscowości…',
     shortcuts: 'Skróty lotu',
     terrain: 'Ochrona terenu',
     loading: 'Wczytywanie · {{place}}',
