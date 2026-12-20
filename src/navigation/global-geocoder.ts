@@ -246,7 +246,7 @@ async function fetchPhotonPlaces(
   query: string,
   callerSignal?: AbortSignal,
 ): Promise<GlobalLocationResult[]> {
-  if (typeof fetch !== 'function' || callerSignal?.aborted) return [];
+  if (import.meta.env.VITE_PUBLIC_PREVIEW === '1' || typeof fetch !== 'function' || callerSignal?.aborted) return [];
   const { signal, cleanup } = createFetchSignal(callerSignal);
   try {
     const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(query)}&limit=6`;
@@ -293,7 +293,7 @@ async function fetchNominatimPlaces(
   query: string,
   callerSignal?: AbortSignal,
 ): Promise<GlobalLocationResult[]> {
-  if (typeof fetch !== 'function' || callerSignal?.aborted) return [];
+  if (import.meta.env.VITE_PUBLIC_PREVIEW === '1' || typeof fetch !== 'function' || callerSignal?.aborted) return [];
   const { signal, cleanup } = createFetchSignal(callerSignal);
   try {
     const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&q=${encodeURIComponent(query)}`;

@@ -59,6 +59,7 @@ export function createNightLights() {
   let ready = Promise.resolve(0);
 
   async function draw(url: string, x: number, y: number, signal: AbortSignal) {
+    if (import.meta.env.VITE_PUBLIC_PREVIEW === '1') return false;
     try {
       const response = await fetch(url, { signal, credentials: 'omit' });
       if (!response.ok || signal.aborted) return false;

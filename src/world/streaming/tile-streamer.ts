@@ -258,6 +258,7 @@ export class RealEarthTileLoader {
     timeoutMs: number,
     epochSignal: AbortSignal,
   ): Promise<Blob> {
+    if (import.meta.env.VITE_PUBLIC_PREVIEW === '1') throw new Error('Public preview: live map services disabled');
     const reqAbort = new AbortController();
     const onCancel = () => reqAbort.abort();
     this.disposeAbort.signal.addEventListener('abort', onCancel, { once: true });
