@@ -510,7 +510,9 @@
   pointer-events: none;
 }
 .tf-touch-pair button,
-.tf-touch-level { pointer-events: auto; }
+.tf-touch-level {
+  pointer-events: auto;
+}
 .tf-touch-aux .tf-touch-level {
   width: 102px;
   height: 34px;
