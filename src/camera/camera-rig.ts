@@ -326,17 +326,11 @@ export function createCameraRig(initialProfile: CameraProfile): CameraRigHandle 
       const baseEl = clamp(Math.asin(3.05 / baseLen) + orbitPitchOffset, -0.35, 0.92);
 
       desiredOffset
-        .set(
-          0,
-          Math.sin(baseEl) * baseDist,
-          Math.cos(baseEl) * baseDist,
-        )
+        .set(0, Math.sin(baseEl) * baseDist, Math.cos(baseEl) * baseDist)
         .applyQuaternion(tmpQuatA);
 
       // Shorten the forward lead in a top-down orbit to keep the tail in frame.
-      desiredTargetOffset
-        .set(0, -0.55, -5.2 + overhead * 3.85)
-        .applyQuaternion(tmpQuatA);
+      desiredTargetOffset.set(0, -0.55, -5.2 + overhead * 3.85).applyQuaternion(tmpQuatA);
     } else if (cameraMode === 'wing' && wing) {
       const [x, y, z] = wing.eyeM;
       if (wing.kind === 'window') {
