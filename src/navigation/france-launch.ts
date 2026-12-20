@@ -243,7 +243,7 @@ export function isFrenchCoordinate(lat: number, lon: number): boolean {
   );
   const mainland = lat >= 41.2 && lat <= 51.3 && lon >= -5.6 && lon <= 10.1;
   const corsica = lat >= 41.2 && lat <= 43.1 && lon >= 8.4 && lon <= 9.7;
-  if (mainland) {
+  if (mainland && !corsica) {
     const point = mapPointForCoordinates(lat, lon);
     return insidePolygon(point.x, point.y);
   }
