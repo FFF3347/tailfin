@@ -4,11 +4,11 @@ import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
-  base: process.env.VITE_PUBLIC_PREVIEW === '1' ? '/tailfin/' : '/',
+  base: process.env['VITE_PUBLIC_PREVIEW'] === '1' ? '/tailfin/' : '/',
   plugins: [react(), tailwindcss(), {
     name: 'public-preview-guard',
     transformIndexHtml(html) {
-      if (process.env.VITE_PUBLIC_PREVIEW !== '1') return html;
+      if (process.env['VITE_PUBLIC_PREVIEW'] !== '1') return html;
       return html
         .replace(/<link rel="preconnect"[^>]*\/>/g, '')
         .replace(/<link\s+rel="stylesheet"\s+href="https:\/\/fonts\.googleapis\.com[^>]*\/>/g, '')

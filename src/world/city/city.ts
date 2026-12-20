@@ -77,7 +77,7 @@ export function createCity(params: CityLighting, surface: SurfaceMap) {
     pending.clear();
     for (const tile of work) pending.set(tile.key, tile);
     if (unchanged) return;
-    if (import.meta.env.VITE_PUBLIC_PREVIEW !== '1' && !worker && !failed && work.length) {
+    if (import.meta.env['VITE_PUBLIC_PREVIEW'] !== '1' && !worker && !failed && work.length) {
       try {
         worker = new Worker(new URL('./city.worker.ts', import.meta.url), { type: 'module' });
         worker.addEventListener('message', received);
