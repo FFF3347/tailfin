@@ -32,7 +32,9 @@ interface LaunchScreenProps {
 
 export function LaunchScreen({ onLaunch }: LaunchScreenProps) {
   const { t } = useUi();
-  const [selected, setSelected] = useState<LaunchLocation | null>(() => preferences.launchLocation.read());
+  const [selected, setSelected] = useState<LaunchLocation | null>(() =>
+    preferences.launchLocation.read(),
+  );
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<LaunchLocation[]>([]);
   const [searching, setSearching] = useState(false);
