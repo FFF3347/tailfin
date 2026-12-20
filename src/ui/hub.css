@@ -458,10 +458,10 @@
   justify-content: center;
   width: 48px;
   height: 48px;
-  border: 1px solid rgba(230, 242, 255, .35);
+  border: 1px solid rgba(230, 242, 255, 0.35);
   border-radius: 14px;
   color: #fff;
-  background: rgba(5, 17, 31, .68);
+  background: rgba(5, 17, 31, 0.68);
   box-shadow: 0 5px 18px #0005;
   backdrop-filter: blur(12px);
   font: 700 20px/1 var(--font-sans);
@@ -478,11 +478,25 @@
   gap: 5px;
   pointer-events: none;
 }
-.tf-touch-stick button { pointer-events: auto; }
-.tf-touch-stick button:nth-child(1) { grid-column: 2; grid-row: 1; }
-.tf-touch-stick button:nth-child(2) { grid-column: 1; grid-row: 2; }
-.tf-touch-stick button:nth-child(3) { grid-column: 2; grid-row: 3; }
-.tf-touch-stick button:nth-child(4) { grid-column: 3; grid-row: 2; }
+.tf-touch-stick button {
+  pointer-events: auto;
+}
+.tf-touch-stick button:nth-child(1) {
+  grid-column: 2;
+  grid-row: 1;
+}
+.tf-touch-stick button:nth-child(2) {
+  grid-column: 1;
+  grid-row: 2;
+}
+.tf-touch-stick button:nth-child(3) {
+  grid-column: 2;
+  grid-row: 3;
+}
+.tf-touch-stick button:nth-child(4) {
+  grid-column: 3;
+  grid-row: 2;
+}
 .tf-touch-aux {
   display: flex;
   flex-direction: column;
@@ -501,14 +515,26 @@
   width: 102px;
   height: 34px;
   font-size: 10px;
-  letter-spacing: .12em;
+  letter-spacing: 0.12em;
 }
 @media (hover: none), (pointer: coarse) {
   /* Keep the instrument strip clear of the lower-corner flight controls. */
-  .tf-hud { bottom: max(176px, calc(env(safe-area-inset-bottom) + 158px)); }
+  .tf-hud {
+    bottom: max(176px, calc(env(safe-area-inset-bottom) + 158px));
+  }
 }
 @media (max-width: 390px) {
-  .tf-touch-controls { padding-right: max(12px, env(safe-area-inset-right)); padding-left: max(12px, env(safe-area-inset-left)); }
-  .tf-touch-controls button { width: 43px; height: 43px; }
-  .tf-touch-stick { grid-template-columns: repeat(3, 43px); grid-template-rows: repeat(3, 43px); gap: 4px; }
+  .tf-touch-controls {
+    padding-right: max(12px, env(safe-area-inset-right));
+    padding-left: max(12px, env(safe-area-inset-left));
+  }
+  .tf-touch-controls button {
+    width: 43px;
+    height: 43px;
+  }
+  .tf-touch-stick {
+    grid-template-columns: repeat(3, 43px);
+    grid-template-rows: repeat(3, 43px);
+    gap: 4px;
+  }
 }
