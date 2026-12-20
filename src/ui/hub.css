@@ -442,7 +442,9 @@
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
-  padding: 0 max(18px, env(safe-area-inset-left)) max(22px, env(safe-area-inset-bottom));
+  padding-bottom: max(22px, env(safe-area-inset-bottom));
+  padding-left: max(18px, env(safe-area-inset-left));
+  padding-right: max(18px, env(safe-area-inset-right));
   pointer-events: none;
   user-select: none;
   -webkit-user-select: none;
@@ -500,6 +502,10 @@
   height: 34px;
   font-size: 10px;
   letter-spacing: .12em;
+}
+@media (hover: none), (pointer: coarse) {
+  /* Keep the instrument strip clear of the lower-corner flight controls. */
+  .tf-hud { bottom: max(176px, calc(env(safe-area-inset-bottom) + 158px)); }
 }
 @media (max-width: 390px) {
   .tf-touch-controls { padding-right: max(12px, env(safe-area-inset-right)); padding-left: max(12px, env(safe-area-inset-left)); }
