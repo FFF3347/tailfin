@@ -1,5 +1,3 @@
-[Reading 529 lines from start (total: 529 lines, 0 remaining)]
-
 import {
   createFallbackColorTile,
   createFallbackDemTile,
