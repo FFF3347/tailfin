@@ -1,0 +1,127 @@
+import type { MouseEvent } from 'react';
+import { mapPointForCoordinates, type LaunchLocation } from '@/navigation/france-launch';
+import './launch-screen.css';
+
+interface FranceLaunchMapProps {
+  selected: LaunchLocation | null;
+  onSelect: (location: LaunchLocation) => void;
+}
+
+const MAP_PATH =
+  'M78 70 L148 48 L220 55 L270 77 L330 91 L365 142 L350 190 L390 240 L365 292 L315 345 L245 363 L190 342 L145 355 L103 318 L68 282 L48 225 L58 170 L45 122 Z';
+
+export function FranceLaunchMap({ selected, onSelect }: FranceLaunchMapProps) {
+  function chooseMapPoint(event: MouseEvent<HTMLButtonElement>) {
+    const svg = event.currentTarget.querySelector('svg');
+    const rect = svg?.getBoundingClientRect();
+    if (!rect) return;
+    if (event.detail === 0) {
+      onSelect({
+        id: 'map-centre-france',
+        name: 'Centre de la France',
+        subtitle: 'Point de départ approximatif',
+        lat: 46.6,
+        lon: 2.4,
+        headingDeg: 335,
+        recommendedAltM: 6000,
+      });
+      return;
+    }
+    const x = ((event.clientX - rect.left) / rect.width) * 460;
+    const y = ((event.clientY - rect.top) / rect.height) * 420;
+    const lon = -5.6 + (x / 460) * 15.7;
+    const lat = 51.3 - (y / 420) * 10.1;
+    onSelect({
+      id: 'map-' + lat.toFixed(4) + '-' + lon.toFixed(4),
+      name: 'Point de départ personnalisé',
+      subtitle: 'France métropolitaine · ' + lat.toFixed(4) + ', ' + lon.toFixed(4),
+      lat,
+      lon,
+      headingDeg: 335,
+      recommendedAltM: 6000,
+    });
+  }
+
+  const marker =
+    selected &&
+    selected.lat > 41.2 &&
+    selected.lat < 51.3 &&
+    selected.lon > -5.6 &&
+    selected.lon < 10.1
+      ? mapPointForCoordinates(selected.lat, selected.lon)
+      : null;
+
+  return (
+    <button
+      type="button"
+      className="tf-launch-map-button"
+      aria-label="Carte interactive de France métropolitaine. Cliquez pour choisir votre point de départ."
+      onClick={chooseMapPoint}
+    >
+      <svg className="tf-launch-map" viewBox="0 0 460 420" aria-hidden="true" focusable="false">
+        <defs>
+          <linearGradient id="tf-france-fill" x1="0" x2="1" y1="0" y2="1">
+            <stop offset="0%" stopColor="#284f67" />
+            <stop offset="100%" stopColor="#122d43" />
+          </linearGradient>
+          <pattern id="tf-map-grid" width="32" height="32" patternUnits="userSpaceOnUse">
+            <path
+              d="M 32 0 L 0 0 0 32"
+              fill="none"
+              stroke="#7193a5"
+              strokeOpacity=".13"
+              strokeWidth="1"
+            />
+          </pattern>
+        </defs>
+        <rect x="0" y="0" width="460" height="420" rx="18" fill="url(#tf-map-grid)" />
+        <path
+          d={MAP_PATH}
+          fill="url(#tf-france-fill)"
+          stroke="#82b6c8"
+          strokeWidth="2.5"
+        />
+        <path
+          d={MAP_PATH}
+          fill="none"
+          stroke="#d7e8eb"
+          strokeOpacity=".22"
+          strokeDasharray="4 7"
+        />
+        <path
+          d="M405 333 l13 10 -3 23 -15 7 -8 -15 4 -18z"
+          fill="#284f67"
+          stroke="#82b6c8"
+          strokeWidth="2"
+        />
+        <text
+          x="225"
+          y="204"
+          textAnchor="middle"
+          fill="#eaf4f5"
+          fontSize="19"
+          letterSpacing="4"
+        >
+          FRANCE
+        </text>
+        <text
+          x="225"
+          y="229"
+          textAnchor="middle"
+          fill="#a9c5d0"
+          fontSize="10"
+          letterSpacing="2"
+        >
+          MÉTROPOLITAINE
+        </text>
+        {marker && (
+          <g transform={`translate(${marker.x} ${marker.y})`} pointerEvents="none">
+            <circle r="13" fill="#ffb76b" fillOpacity=".2" />
+            <circle r="6" fill="#ffbd72" stroke="#fff4e7" strokeWidth="2" />
+            <path d="M0 -9 V-22" stroke="#ffbd72" strokeWidth="2" />
+          </g>
+        )}
+      </svg>
+    </button>
+  );
+}
