@@ -1,5 +1,3 @@
-[Reading 53 lines from start (total: 53 lines, 0 remaining)]
-
 import { describe, expect, it } from 'vitest';
 import { resolveTileRuntimeBudget } from '@/world/streaming/tile-streamer';
 import { createGlobalGeoTransform } from '@/world/geo-math';
