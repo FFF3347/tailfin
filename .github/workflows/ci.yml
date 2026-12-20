@@ -30,8 +30,6 @@ jobs:
           cache: pnpm
       - uses: astral-sh/setup-uv@v5
       - run: pnpm install --frozen-lockfile
-      - name: Temporary formatter preview
-        run: pnpm exec oxfmt src/simulation/flight-input.ts && git diff -- src/simulation/flight-input.ts
       - name: Validate pull request title
         if: github.event_name == 'pull_request'
         env:
