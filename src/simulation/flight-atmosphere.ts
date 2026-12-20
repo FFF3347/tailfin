@@ -249,8 +249,10 @@ export function createInitialTelemetry(
   initialRegion: RegionPreset,
   initialThrottle: number,
   cruiseKt: number = LIGHT_CRUISE.cruiseKt,
+  initialAltitudeM: number = CRUISE_ALTITUDE_METERS,
 ): FlightTelemetry {
-  const initialIsa = sampleIsaAtmosphere(CRUISE_ALTITUDE_METERS);
+  const initialIsa = sampleIsaAtmosphere(initialAltitudeM);
+  const initialAltitudeFt = Math.round(initialAltitudeM * METERS_TO_FEET);
   const spawn = REGION_SPAWNS[initialRegion];
   const geoCenter =
     initialRegion !== 'open-ocean'
@@ -259,8 +261,8 @@ export function createInitialTelemetry(
   return {
     iasKt: cruiseKt * Math.sqrt(initialIsa.sigma),
     tasKt: cruiseKt,
-    altFt: CRUISE_ALTITUDE_FT,
-    aglFt: CRUISE_ALTITUDE_FT - 2600,
+    altFt: initialAltitudeFt,
+    aglFt: initialAltitudeFt,
     vsiFpm: 0,
     headingDeg: 340,
     pitchDeg: 0,
@@ -275,7 +277,7 @@ export function createInitialTelemetry(
     weather: 'golden-cumulus',
     inCloud: 0,
     posX: spawn.x,
-    posY: CRUISE_ALTITUDE_METERS,
+    posY: initialAltitudeM,
     posZ: spawn.z,
     region: initialRegion,
     oatC: initialIsa.oatC,
@@ -286,7 +288,7 @@ export function createInitialTelemetry(
     lon: geoCenter.lon,
     locationLabel: spawn.label,
     locationTag: `${spawn.icao} · ${spawn.shortLabel.toUpperCase()}`,
-    selectedAltM: CRUISE_ALTITUDE_METERS,
+    selectedAltM: initialAltitudeM,
     msaFloorM: ALTITUDE_MIN_M,
     msaActive: false,
     altMode: 'ALT',
