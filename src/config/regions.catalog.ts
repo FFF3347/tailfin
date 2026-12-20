@@ -86,8 +86,9 @@ export const REGION_SPAWNS: Record<RegionPreset, RegionSpawnSpec> = {
     shortLabel: 'SF Bay',
     icao: 'KSFO',
     waypointName: 'GOLDENGATE',
-    x: 2500,
-    z: 45500,
+    // Start over the low-lying central bay so a 1,500 m MSL opening altitude remains terrain-safe.
+    x: 18000,
+    z: 36000,
     yaw: -0.76,
     flaps: 0,
   },
