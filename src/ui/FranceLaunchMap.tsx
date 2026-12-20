@@ -1,3 +1,4 @@
+import { Button } from '@ui-sdk/react/button';
 import type { MouseEvent } from 'react';
 import {
   isMapPointInside,
@@ -52,8 +53,7 @@ export function FranceLaunchMap({ selected, onSelect }: FranceLaunchMapProps) {
     selectedPoint && isMapPointInside(selectedPoint.x, selectedPoint.y) ? selectedPoint : null;
 
   return (
-    <button
-      type="button"
+    <Button
       className="tf-launch-map-button"
       aria-label="Carte interactive de France métropolitaine. Cliquez pour choisir votre point de départ."
       onClick={chooseMapPoint}
@@ -97,6 +97,6 @@ export function FranceLaunchMap({ selected, onSelect }: FranceLaunchMapProps) {
           </g>
         )}
       </svg>
-    </button>
+    </Button>
   );
 }
