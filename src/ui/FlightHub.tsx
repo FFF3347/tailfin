@@ -87,8 +87,9 @@ function Instruments({ params, telemetry: f }: OptionProps) {
   useEffect(() => {
     if (!Number.isFinite(latitudeCell) || !Number.isFinite(longitudeCell)) return;
     const controller = new AbortController();
-    const timer = window.setTimeout(async () => {
-      try {
+    const timer = window.setTimeout(() => {
+      void (async () => {
+        try {
         const url = `https://photon.komoot.io/reverse?lat=${latitudeCell}&lon=${longitudeCell}`;
         const response = await fetch(url, {
           signal: controller.signal,
@@ -109,9 +110,10 @@ function Instruments({ params, telemetry: f }: OptionProps) {
         if (!controller.signal.aborted && name) {
           setMunicipality({ key: cellKey, name });
         }
-      } catch {
-        // Keep the existing location label when reverse geocoding is unavailable.
-      }
+        } catch {
+          // Keep the existing location label when reverse geocoding is unavailable.
+        }
+      })();
     }, 900);
     return () => {
       window.clearTimeout(timer);
