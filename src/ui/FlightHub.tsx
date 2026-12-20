@@ -77,10 +77,52 @@ function Gauge({
 
 function Instruments({ params, telemetry: f }: OptionProps) {
   const { t, format } = useUi();
+  const latitudeCell = Math.round(f.lat * 200) / 200;
+  const longitudeCell = Math.round(f.lon * 200) / 200;
+  const cellKey = `${latitudeCell.toFixed(3)},${longitudeCell.toFixed(3)}`;
+  const [municipality, setMunicipality] = useState<{ key: string; name: string } | null>(null);
+  useEffect(() => {
+    if (!Number.isFinite(latitudeCell) || !Number.isFinite(longitudeCell)) return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      try {
+        const url = `https://photon.komoot.io/reverse?lat=${latitudeCell}&lon=${longitudeCell}`;
+        const response = await fetch(url, {
+          signal: controller.signal,
+          headers: { Accept: 'application/json' },
+        });
+        if (!response.ok) throw new Error('Reverse geocoding unavailable');
+        const result: unknown = await response.json();
+        const feature = (result as { features?: Array<{ properties?: Record<string, unknown> }> })
+          .features?.[0];
+        const properties = feature?.properties;
+        const name = [
+          properties?.city,
+          properties?.town,
+          properties?.village,
+          properties?.municipality,
+          properties?.locality,
+        ].find((value): value is string => typeof value === 'string' && value.trim().length > 0);
+        if (!controller.signal.aborted && name) {
+          setMunicipality({ key: cellKey, name });
+        }
+      } catch {
+        // Keep the existing location label when reverse geocoding is unavailable.
+      }
+    }, 900);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [cellKey, latitudeCell, longitudeCell]);
+  const commune = municipality?.key === cellKey ? municipality.name : null;
   return (
     <aside aria-label={t('hud.title')} className="tf-hud">
       <div className="tf-hud-location">
         <span>{format.location(f.locationLabel)}</span>
+        <small className="tf-hud-commune">
+          {commune ? `Au-dessus de ${commune}` : 'Commune en cours de recherche…'}
+        </small>
         <small>{aircraftName(params.aircraft).toUpperCase()}</small>
       </div>
       <Gauge
