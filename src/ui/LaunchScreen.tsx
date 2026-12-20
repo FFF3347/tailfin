@@ -32,6 +32,12 @@ const MAP_POINTS = [
   [350, 190], [390, 240], [365, 292], [315, 345], [245, 363], [190, 342],
   [145, 355], [103, 318], [68, 282], [48, 225], [58, 170], [45, 122],
 ] as const;
+const QUICK_PLACES: readonly LaunchLocation[] = [
+  { id: 'pau', name: 'Pau', subtitle: 'Pyrénées-Atlantiques · Nouvelle-Aquitaine', lat: 43.2951, lon: -0.3708, headingDeg: 335, recommendedAltM: 6000 },
+  { id: 'paris', name: 'Paris', subtitle: 'Île-de-France', lat: 48.8566, lon: 2.3522, headingDeg: 335, recommendedAltM: 6000 },
+  { id: 'chamonix', name: 'Chamonix', subtitle: 'Haute-Savoie · Alpes', lat: 45.9237, lon: 6.8694, headingDeg: 335, recommendedAltM: 6000 },
+  { id: 'nice', name: 'Nice', subtitle: 'Alpes-Maritimes · Côte d’Azur', lat: 43.7102, lon: 7.262, headingDeg: 335, recommendedAltM: 6000 },
+];
 const TERRITORIES: readonly LaunchLocation[] = [
   { id: 'corsica', name: 'Ajaccio', subtitle: 'Corse', lat: 41.9192, lon: 8.7386, headingDeg: 335, recommendedAltM: 6000 },
   { id: 'guadeloupe', name: 'Pointe-à-Pitre', subtitle: 'Guadeloupe · Antilles', lat: 16.241, lon: -61.533, headingDeg: 335, recommendedAltM: 6000 },
@@ -259,6 +265,13 @@ export function LaunchScreen({ onLaunch }: LaunchScreenProps) {
               {marker && <g transform={`translate(${marker.x} ${marker.y})`} pointerEvents="none"><circle r="13" fill="#ffb76b" fillOpacity=".2" /><circle r="6" fill="#ffbd72" stroke="#fff4e7" strokeWidth="2" /><path d="M0 -9 V-22" stroke="#ffbd72" strokeWidth="2" /></g>}
             </svg>
             <div className="tf-launch-map-foot"><span>◉ Sélection libre</span><span>Corse et outre-mer ci-dessous</span></div>
+            <div className="tf-launch-quick" aria-label="Destinations rapides">
+              {QUICK_PLACES.map((place) => (
+                <button key={place.id} type="button" className={selected?.id === place.id ? 'is-selected' : ''} onClick={() => setSelected(place)}>
+                  {place.name}
+                </button>
+              ))}
+            </div>
             <div className="tf-launch-territories">
               {TERRITORIES.map((place) => (
                 <button key={place.id} type="button" className={selected?.id === place.id ? 'is-selected' : ''} onClick={() => setSelected(place)}>
