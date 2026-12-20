@@ -225,6 +225,14 @@
   letter-spacing: 0.11em;
   color: var(--tf-muted);
 }
+.tf-hud .tf-hud-commune {
+  color: var(--tf-accent);
+  font: 600 10px/1.25 var(--font-sans);
+  letter-spacing: 0;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .tf-gauge {
   display: flex;
   flex-direction: column;
@@ -371,7 +379,19 @@
     gap: 14px;
     padding: 10px 12px;
   }
-  .tf-hud .tf-hud-location,
+  .tf-hud .tf-hud-location {
+    display: flex;
+    max-width: 112px;
+    padding-right: 10px;
+    font-size: 11px;
+  }
+  .tf-hud .tf-hud-location span,
+  .tf-hud .tf-hud-commune {
+    max-width: 102px;
+  }
+  .tf-hud .tf-hud-location > small:last-child {
+    display: none;
+  }
   .tf-toast span {
     display: none;
   }
