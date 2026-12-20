@@ -47,9 +47,7 @@ export function FranceLaunchMap({ selected, onSelect }: FranceLaunchMapProps) {
     });
   }
 
-  const selectedPoint = selected
-    ? mapPointForCoordinates(selected.lat, selected.lon)
-    : null;
+  const selectedPoint = selected ? mapPointForCoordinates(selected.lat, selected.lon) : null;
   const marker =
     selectedPoint && isMapPointInside(selectedPoint.x, selectedPoint.y) ? selectedPoint : null;
 
