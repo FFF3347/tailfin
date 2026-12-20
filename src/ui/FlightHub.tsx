@@ -63,10 +63,17 @@ function Gauge({
 }) {
   const angle = -135 + Math.max(0, Math.min(1, ratio)) * 270;
   return (
-    <div className="tf-gauge" role="img" aria-label={label + ': ' + value + ' ' + unit + '. ' + detail}>
+    <div
+      className="tf-gauge"
+      role="img"
+      aria-label={label + ': ' + value + ' ' + unit + '. ' + detail}
+    >
       <small>{label}</small>
       <div className="tf-gauge-dial">
-        <span className="tf-gauge-needle" style={{ transform: `translateX(-50%) rotate(${angle}deg)` }} />
+        <span
+          className="tf-gauge-needle"
+          style={{ transform: `translateX(-50%) rotate(${angle}deg)` }}
+        />
         <strong>{value}</strong>
         <span className="tf-gauge-unit">{unit}</span>
       </div>
@@ -116,6 +123,8 @@ function Instruments({ params, telemetry: f }: OptionProps) {
     };
   }, [cellKey, latitudeCell, longitudeCell]);
   const commune = municipality?.key === cellKey ? municipality.name : null;
+  const speedDetail = `IAS ${Math.round(f.iasKt)} kt · TAS ${Math.round(f.tasKt)} kt / ${format.number(Math.round(f.tasKt * 1.852))} km/h`;
+  const altitudeDetail = `${format.number(Math.round(f.altFt * 0.3048))} m · AGL ${format.number(Math.round(f.aglFt))} ft / ${format.number(Math.round(f.aglFt * 0.3048))} m`;
   return (
     <aside aria-label={t('hud.title')} className="tf-hud">
       <div className="tf-hud-location">
@@ -132,7 +141,7 @@ function Instruments({ params, telemetry: f }: OptionProps) {
         value={format.number(Math.round(f.iasKt * 1.852))}
         unit="km/h"
         ratio={f.iasKt / 350}
-        detail={`IAS ${Math.round(f.iasKt)} kt · TAS ${Math.round(f.tasKt)} kt / ${format.number(Math.round(f.tasKt * 1.852))} km/h`}
+        detail={speedDetail}
       />
       <div className="tf-hud-readout">
         <small title={t('flight.heading')} aria-label={t('flight.heading')}>HDG</small>
@@ -145,7 +154,7 @@ function Instruments({ params, telemetry: f }: OptionProps) {
         value={format.number(Math.round(f.altFt))}
         unit="ft"
         ratio={f.altFt / 45000}
-        detail={`${format.number(Math.round(f.altFt * 0.3048))} m · AGL ${format.number(Math.round(f.aglFt))} ft / ${format.number(Math.round(f.aglFt * 0.3048))} m`}
+        detail={altitudeDetail}
       />
       <span className="tf-pill">
         {f.msaActive ? t('hud.terrain') : params.autopilot ? 'AP' : t('flight.manual')}
