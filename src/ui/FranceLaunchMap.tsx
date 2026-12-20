@@ -75,43 +75,18 @@ export function FranceLaunchMap({ selected, onSelect }: FranceLaunchMapProps) {
           </pattern>
         </defs>
         <rect x="0" y="0" width="460" height="420" rx="18" fill="url(#tf-map-grid)" />
-        <path
-          d={MAP_PATH}
-          fill="url(#tf-france-fill)"
-          stroke="#82b6c8"
-          strokeWidth="2.5"
-        />
-        <path
-          d={MAP_PATH}
-          fill="none"
-          stroke="#d7e8eb"
-          strokeOpacity=".22"
-          strokeDasharray="4 7"
-        />
+        <path d={MAP_PATH} fill="url(#tf-france-fill)" stroke="#82b6c8" strokeWidth="2.5" />
+        <path d={MAP_PATH} fill="none" stroke="#d7e8eb" strokeOpacity=".22" strokeDasharray="4 7" />
         <path
           d="M405 333 l13 10 -3 23 -15 7 -8 -15 4 -18z"
           fill="#284f67"
           stroke="#82b6c8"
           strokeWidth="2"
         />
-        <text
-          x="225"
-          y="204"
-          textAnchor="middle"
-          fill="#eaf4f5"
-          fontSize="19"
-          letterSpacing="4"
-        >
+        <text x="225" y="204" textAnchor="middle" fill="#eaf4f5" fontSize="19" letterSpacing="4">
           FRANCE
         </text>
-        <text
-          x="225"
-          y="229"
-          textAnchor="middle"
-          fill="#a9c5d0"
-          fontSize="10"
-          letterSpacing="2"
-        >
+        <text x="225" y="229" textAnchor="middle" fill="#a9c5d0" fontSize="10" letterSpacing="2">
           MÉTROPOLITAINE
         </text>
         {marker && (

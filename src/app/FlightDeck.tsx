@@ -117,15 +117,21 @@ export default function FlightDeck({ initialLocation }: { initialLocation?: Laun
 
   const setup = useCallback(
     async (ctx: ThreeWebGPUContext) => {
-      const handle = await createFlight(ctx, params, viewportControls, {
-        onParamsSync: () => updateSettings({ ...params }),
-        onTelemetry: setTelemetry,
-        onCockpitToast: notify,
-        onNavigationState: setNav,
-        initialQuality: preferences.quality.read(),
-        onQuality: setQuality,
-        onRadioState: setRadio,
-      }, initialLocation);
+      const handle = await createFlight(
+        ctx,
+        params,
+        viewportControls,
+        {
+          onParamsSync: () => updateSettings({ ...params }),
+          onTelemetry: setTelemetry,
+          onCockpitToast: notify,
+          onNavigationState: setNav,
+          initialQuality: preferences.quality.read(),
+          onQuality: setQuality,
+          onRadioState: setRadio,
+        },
+        initialLocation,
+      );
       if (!ctx.disposables.isDisposed) {
         if (shared === null) {
           notify({ type: 'flyby', reason: 'invalid' });
