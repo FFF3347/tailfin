@@ -221,35 +221,3 @@ export function isFrenchCoordinate(lat: number, lon: number): boolean {
   }
   return corsica || inBox;
 }
-
-export function readLastLocation(): LaunchLocation | null {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return null;
-    const value: unknown = JSON.parse(raw);
-    if (
-      typeof value === 'object' &&
-      value !== null &&
-      'lat' in value &&
-      'lon' in value &&
-      'name' in value &&
-      typeof value.lat === 'number' &&
-      typeof value.lon === 'number' &&
-      typeof value.name === 'string' &&
-      isFrenchCoordinate(value.lat, value.lon)
-    ) {
-      return value as LaunchLocation;
-    }
-  } catch {
-    // Storage may be disabled; location selection remains available for this session.
-  }
-  return null;
-}
-
-export function saveLastLocation(location: LaunchLocation): void {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(location));
-  } catch {
-    // Persistence is optional; the current selection remains usable.
-  }
-}
