@@ -8,6 +8,7 @@ import {
   HARD_TERRAIN_FLOOR_M,
   MANUAL_CEILING_M,
   clamp,
+  snapTargetAltitudeM,
 } from '@/simulation/flight-atmosphere';
 import type { FlightFrame } from './flight-frame';
 import {
@@ -43,7 +44,7 @@ function frameFields(frame: FlightFrame) {
     subject && (shotId === 6 || shotId === 7) && Math.hypot(subject.x, subject.z) <= 250_000;
   // Earlier v1 readers only accept alt in the selector's range and ignore unknown fields.
   const actualAlt = clamp(Math.round(frame.altM), HARD_TERRAIN_FLOOR_M, MANUAL_CEILING_M);
-  const alt = clamp(actualAlt, ALTITUDE_MIN_M, ALTITUDE_MAX_M);
+  const alt = snapTargetAltitudeM(actualAlt);
   return {
     alt,
     ...(alt !== actualAlt && { actualAlt }),
