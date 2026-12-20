@@ -6,6 +6,21 @@ import { clamp } from './flight-atmosphere';
 import { type GamepadFlightAxes, type GamepadState, readGamepadState } from './gamepad-input';
 import type { MotionControls } from './flight-model';
 
+let touchAxes: GamepadFlightAxes = { rollAxis: 0, pitchAxis: 0, rudderAxis: 0, throttleAxis: 0 };
+
+export function setTouchFlightAxes(axes: GamepadFlightAxes): void {
+  touchAxes = {
+    rollAxis: clamp(axes.rollAxis, -1, 1),
+    pitchAxis: clamp(axes.pitchAxis, -1, 1),
+    rudderAxis: clamp(axes.rudderAxis, -1, 1),
+    throttleAxis: clamp(axes.throttleAxis, -1, 1),
+  };
+}
+
+export function resetTouchFlightAxes(): void {
+  setTouchFlightAxes({ rollAxis: 0, pitchAxis: 0, rudderAxis: 0, throttleAxis: 0 });
+}
+
 const NO_GAMEPAD_STATE: GamepadState = {
   index: -1,
   rollAxis: 0,
@@ -46,26 +61,26 @@ export function readManualFlightAxes(
   return {
     level: keysDown.has(keys.level),
     rollAxis: clamp(
-      held(keysDown, keys.right) - held(keysDown, keys.left) + (gamepad?.rollAxis ?? 0),
+      held(keysDown, keys.right) - held(keysDown, keys.left) + (gamepad?.rollAxis ?? 0) + touchAxes.rollAxis,
       -1,
       1,
     ),
     pitchAxis: clamp(
-      held(keysDown, keys.up) - held(keysDown, keys.down) + (gamepad?.pitchAxis ?? 0),
+      held(keysDown, keys.up) - held(keysDown, keys.down) + (gamepad?.pitchAxis ?? 0) + touchAxes.pitchAxis,
       -1,
       1,
     ),
     throttleAxis: clamp(
       Number(keysDown.has(keys.increase)) -
         Number(keysDown.has(keys.decrease)) +
-        (gamepad?.throttleAxis ?? 0),
+        (gamepad?.throttleAxis ?? 0) + touchAxes.throttleAxis,
       -1,
       1,
     ),
     rudderAxis: clamp(
       Number(keysDown.has(keys.yawRight)) -
         Number(keysDown.has(keys.yawLeft)) +
-        (gamepad?.rudderAxis ?? 0),
+        (gamepad?.rudderAxis ?? 0) + touchAxes.rudderAxis,
       -1,
       1,
     ),
