@@ -17,7 +17,8 @@ const MAP_PATH =
   'M111 333 L117 316 L129 304 L129 270 L123 241 L120 212 L105 187 L82 166 L47 150 L21 137 L12 121 L26 104 L64 104 L94 112 L114 96 L117 67 L135 54 L193 17 L234 4 L252 4 L305 12 L334 29 L384 87 L396 108 L398 121 L390 158 L366 204 L340 212 L369 220 L375 229 L390 229 L381 254 L375 291 L393 312 L381 324 L346 341 L319 345 L296 345 L258 370 L223 370 L211 362 L179 353 L155 345 L135 337 Z';
 
 export function FranceLaunchMap({ selected, onSelect }: FranceLaunchMapProps) {
-  const { t } = useUi();
+  const { t: translate } = useUi();
+  const t = translate as unknown as (key: string, options?: { defaultValue: string }) => string;
   function chooseMapPoint(event: MouseEvent<HTMLElement>) {
     const svg = event.currentTarget.querySelector('svg');
     const rect = svg?.getBoundingClientRect();
