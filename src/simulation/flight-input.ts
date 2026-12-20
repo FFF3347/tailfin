@@ -157,9 +157,7 @@ export function bindFlightInputListeners(params: {
         event.preventDefault();
         event.stopPropagation();
       };
-      for (const button of touchControls.querySelectorAll<HTMLButtonElement>(
-        '[data-flight-key]',
-      )) {
+      for (const button of touchControls.querySelectorAll<HTMLButtonElement>('[data-flight-key]')) {
         button.addEventListener('pointerdown', (event) => {
           if (!acceptsInput() || isPaused()) return;
           event.preventDefault();
