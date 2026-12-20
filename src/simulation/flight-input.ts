@@ -152,7 +152,7 @@ export function bindFlightInputListeners(params: {
       host.appendChild(touchControls);
       const releaseTouchKey = (event: Event) => {
         const button = event.currentTarget as HTMLButtonElement | null;
-        const code = button?.dataset['flightKey'];
+        const code = button?.getAttribute('data-flight-key');
         if (code) keysDown.delete(code);
         event.preventDefault();
         event.stopPropagation();
@@ -164,7 +164,7 @@ export function bindFlightInputListeners(params: {
           if (!acceptsInput() || isPaused()) return;
           event.preventDefault();
           event.stopPropagation();
-          const code = button.dataset['flightKey'];
+          const code = button.getAttribute('data-flight-key');
           if (!code) return;
           keysDown.add(code);
           pending.add(code);
