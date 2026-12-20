@@ -320,24 +320,24 @@ export function createCameraRig(initialProfile: CameraProfile): CameraRigHandle 
       );
       tmpQuatA.setFromEuler(tmpEulerA);
 
-      const baseLen = Math.hypot(5.6, 3.05, 14.2);
+      const baseLen = Math.hypot(0, 2.6, 15.8);
       const overhead = THREE.MathUtils.smoothstep(orbitPitchOffset, 0.06, 0.73);
       const baseDist = baseLen * orbitZoomScale * (1 + 0.105 * overhead);
-      const baseAz = Math.atan2(-5.6, 14.2);
+      const baseAz = 0;
       const baseEl = clamp(Math.asin(3.05 / baseLen) + orbitPitchOffset, -0.35, 0.92);
 
       const cosEl = Math.cos(baseEl);
       desiredOffset
         .set(
-          Math.sin(baseAz) * cosEl * baseDist,
+          0,
           Math.sin(baseEl) * baseDist,
-          Math.cos(baseAz) * cosEl * baseDist,
+          Math.cos(baseEl) * baseDist,
         )
         .applyQuaternion(tmpQuatA);
 
       // Shorten the forward lead in a top-down orbit to keep the tail in frame.
       desiredTargetOffset
-        .set(0.8 - overhead * 0.63, -0.55, -5.2 + overhead * 3.85)
+        .set(0, -0.55, -5.2 + overhead * 3.85)
         .applyQuaternion(tmpQuatA);
     } else if (cameraMode === 'wing' && wing) {
       const [x, y, z] = wing.eyeM;
