@@ -209,13 +209,13 @@
   gap: 2px;
   font: 500 14px var(--tf-mono);
 }
- .tf-hud .tf-hud-location {
+.tf-hud .tf-hud-location {
   font: 600 15px var(--font-sans);
   padding-right: 23px;
   border-right: 1px solid var(--tf-hair);
   min-width: 0;
 }
- .tf-hud .tf-hud-location span {
+.tf-hud .tf-hud-location span {
   max-width: 220px;
   text-overflow: ellipsis;
   overflow: hidden;
