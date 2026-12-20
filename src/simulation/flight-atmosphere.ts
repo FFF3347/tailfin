@@ -1,9 +1,5 @@
 import { clamp, damp, wrapAngleRad } from '@engine/core/math';
-import {
-  CRUISE_ALTITUDE_METERS,
-  CRUISE_ISA_OAT_C,
-  METERS_TO_FEET,
-} from '@/config/constants';
+import { CRUISE_ALTITUDE_METERS, CRUISE_ISA_OAT_C, METERS_TO_FEET } from '@/config/constants';
 import { LIGHT_CRUISE, type FixedWingProfile } from '@/config/flight-profiles';
 import { GRAND_TOUR_WAYPOINTS, REAL_EARTH_REGIONS, REGION_SPAWNS } from '@/config/regions.catalog';
 import type {

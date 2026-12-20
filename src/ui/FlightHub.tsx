@@ -137,9 +137,7 @@ function Instruments({ params, telemetry: f }: OptionProps) {
       <div className="tf-hud-location">
         <span>{format.location(f.locationLabel)}</span>
         <small className="tf-hud-commune">
-          {commune
-            ? t('hud.overMunicipality', { place: commune })
-            : t('hud.findingMunicipality')}
+          {commune ? t('hud.overMunicipality', { place: commune }) : t('hud.findingMunicipality')}
         </small>
         <small>{aircraftName(params.aircraft).toUpperCase()}</small>
       </div>
@@ -151,9 +149,13 @@ function Instruments({ params, telemetry: f }: OptionProps) {
         detail={speedDetail}
       />
       <div className="tf-hud-readout">
-        <small title={t('flight.heading')} aria-label={t('flight.heading')}>HDG</small>
+        <small title={t('flight.heading')} aria-label={t('flight.heading')}>
+          HDG
+        </small>
         <span>{String(Math.round(f.headingDeg) % 360).padStart(3, '0')}°</span>
-        <small title={t('flight.vertical')} aria-label={t('flight.vertical')}>V/S</small>
+        <small title={t('flight.vertical')} aria-label={t('flight.vertical')}>
+          V/S
+        </small>
         <span>{format.number(Math.round(f.vsiFpm / 10) * 10 || 0)} fpm</span>
       </div>
       <Gauge
