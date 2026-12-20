@@ -1,4 +1,3 @@
-
 import { Button } from '@ui-sdk/react/button';
 import { useUi } from '@/i18n/LanguageProvider';
 import type { MouseEvent } from 'react';
