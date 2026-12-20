@@ -106,6 +106,8 @@ export const messages = {
   },
   hud: {
     title: '飞行仪表',
+    overMunicipality: '位于{{place}}上空',
+    findingMunicipality: '正在查找行政区…',
     shortcuts: '飞行快捷操作',
     terrain: '地形保护',
     loading: '正在加载{{place}}',

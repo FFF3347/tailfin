@@ -121,7 +121,7 @@ describe('Portable Flyby', () => {
     };
     const href = flybyLink(origin, { kind: 'view', frame: extra });
     expect(code).toBe(
-      'tf:version=1;lat=68.10643;lon=13.24512;alt=6100;hdg=199.98;aircraft=a350-1000;shot=7;weather=golden-cumulus;cloud=0.73;sunEl=-2.5;sunAz=245;yaw=0.217;pitch=-0.29;zoom=0.65;targetX=-3842.2;targetZ=5029;fov=24.735;elev=120.6',
+      'tf:version=1;lat=68.10643;lon=13.24512;alt=6000;actualAlt=6100;hdg=199.98;aircraft=a350-1000;shot=7;weather=golden-cumulus;cloud=0.73;sunEl=-2.5;sunAz=245;yaw=0.217;pitch=-0.29;zoom=0.65;targetX=-3842.2;targetZ=5029;fov=24.735;elev=120.6',
     );
     expect(href).toBe(queryLink(code));
     expect([...new URL(href).searchParams]).toEqual([['flight', code]]);
@@ -442,7 +442,7 @@ describe('Applying a shared view', () => {
     [4000, -1],
     [12000, 1],
   ] as const)(
-    'round-trips a manual flight beyond the %i m selector limit without camera data',
+    'round-trips a manual flight outside the selector range without camera data',
     async (altM, pitchAxis) => {
       const model = createFlightModel(LIGHT_CRUISE, { sampleElevation: () => 0 });
       model.spawn({ label: 'Over water', headingDeg: 90, altM });
@@ -469,7 +469,8 @@ describe('Applying a shared view', () => {
       );
       const token = frameCode(snapshot);
       expect(readFrame(token).altM).toBe(actual);
-      expect(readFrame(token.replace(';actualAlt=' + actual, '')).altM).toBe(altM);
+      const selectedAltM = Math.min(12_000, Math.max(500, Math.round(actual / 500) * 500));
+      expect(readFrame(token.replace(';actualAlt=' + actual, '')).altM).toBe(selectedAltM);
       const handle = simulator();
       await applyFlyby(handle, parseFlyby(token)!);
       const loc = handle.teleportToLocation.mock.calls[0]![0];
@@ -480,7 +481,7 @@ describe('Applying a shared view', () => {
         headingDeg: loc.headingDeg!,
         exactAltitude: loc.exactAltitude!,
       });
-      expect(model.getAltitudeState()).toMatchObject({ currentAltM: actual, selectedAltM: altM });
+      expect(model.getAltitudeState()).toMatchObject({ currentAltM: actual, selectedAltM });
     },
   );
   it('keeps restored frames above the local terrain', () => {

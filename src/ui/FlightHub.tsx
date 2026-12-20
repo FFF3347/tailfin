@@ -63,15 +63,18 @@ function Gauge({
 }) {
   const angle = -135 + Math.max(0, Math.min(1, ratio)) * 270;
   return (
-    <div className="tf-gauge" role="img" aria-label={label + ': ' + value + ' ' + unit + '. ' + detail}>
+    <section className="tf-gauge" aria-label={label + ': ' + value + ' ' + unit + '. ' + detail}>
       <small>{label}</small>
       <div className="tf-gauge-dial">
-        <span className="tf-gauge-needle" style={{ transform: `translateX(-50%) rotate(${angle}deg)` }} />
+        <span
+          className="tf-gauge-needle"
+          style={{ transform: `translateX(-50%) rotate(${angle}deg)` }}
+        />
         <strong>{value}</strong>
         <span className="tf-gauge-unit">{unit}</span>
       </div>
       <span className="tf-gauge-detail">{detail}</span>
-    </div>
+    </section>
   );
 }
 
@@ -84,31 +87,33 @@ function Instruments({ params, telemetry: f }: OptionProps) {
   useEffect(() => {
     if (!Number.isFinite(latitudeCell) || !Number.isFinite(longitudeCell)) return;
     const controller = new AbortController();
-    const timer = window.setTimeout(async () => {
-      try {
-        const url = `https://photon.komoot.io/reverse?lat=${latitudeCell}&lon=${longitudeCell}`;
-        const response = await fetch(url, {
-          signal: controller.signal,
-          headers: { Accept: 'application/json' },
-        });
-        if (!response.ok) throw new Error('Reverse geocoding unavailable');
-        const result: unknown = await response.json();
-        const feature = (result as { features?: Array<{ properties?: Record<string, unknown> }> })
-          .features?.[0];
-        const properties = feature?.properties;
-        const name = [
-          properties?.city,
-          properties?.town,
-          properties?.village,
-          properties?.municipality,
-          properties?.locality,
-        ].find((value): value is string => typeof value === 'string' && value.trim().length > 0);
-        if (!controller.signal.aborted && name) {
-          setMunicipality({ key: cellKey, name });
+    const timer = window.setTimeout(() => {
+      void (async () => {
+        try {
+          const url = `https://photon.komoot.io/reverse?lat=${latitudeCell}&lon=${longitudeCell}`;
+          const response = await fetch(url, {
+            signal: controller.signal,
+            headers: { Accept: 'application/json' },
+          });
+          if (!response.ok) throw new Error('Reverse geocoding unavailable');
+          const result: unknown = await response.json();
+          const feature = (result as { features?: Array<{ properties?: Record<string, unknown> }> })
+            .features?.[0];
+          const properties = feature?.properties;
+          const name = [
+            properties?.['city'],
+            properties?.['town'],
+            properties?.['village'],
+            properties?.['municipality'],
+            properties?.['locality'],
+          ].find((value): value is string => typeof value === 'string' && value.trim().length > 0);
+          if (!controller.signal.aborted && name) {
+            setMunicipality({ key: cellKey, name });
+          }
+        } catch {
+          // Keep the existing location label when reverse geocoding is unavailable.
         }
-      } catch {
-        // Keep the existing location label when reverse geocoding is unavailable.
-      }
+      })();
     }, 900);
     return () => {
       window.clearTimeout(timer);
@@ -116,6 +121,15 @@ function Instruments({ params, telemetry: f }: OptionProps) {
     };
   }, [cellKey, latitudeCell, longitudeCell]);
   const commune = municipality?.key === cellKey ? municipality.name : null;
+  const speedDetail = [
+    `IAS ${Math.round(f.iasKt)} kt · TAS ${Math.round(f.tasKt)} kt / `,
+    `${format.number(Math.round(f.tasKt * 1.852))} km/h`,
+  ].join('');
+  const altitudeDetail = [
+    `${format.number(Math.round(f.altFt * 0.3048))} m · AGL `,
+    `${format.number(Math.round(f.aglFt))} ft / `,
+    `${format.number(Math.round(f.aglFt * 0.3048))} m`,
+  ].join('');
   return (
     <aside aria-label={t('hud.title')} className="tf-hud">
       <div className="tf-hud-location">
@@ -130,12 +144,16 @@ function Instruments({ params, telemetry: f }: OptionProps) {
         value={format.number(Math.round(f.iasKt * 1.852))}
         unit="km/h"
         ratio={f.iasKt / 350}
-        detail={`IAS ${Math.round(f.iasKt)} kt · TAS ${Math.round(f.tasKt)} kt / ${format.number(Math.round(f.tasKt * 1.852))} km/h`}
+        detail={speedDetail}
       />
       <div className="tf-hud-readout">
-        <small title={t('flight.heading')} aria-label={t('flight.heading')}>HDG</small>
+        <small title={t('flight.heading')} aria-label={t('flight.heading')}>
+          HDG
+        </small>
         <span>{String(Math.round(f.headingDeg) % 360).padStart(3, '0')}°</span>
-        <small title={t('flight.vertical')} aria-label={t('flight.vertical')}>V/S</small>
+        <small title={t('flight.vertical')} aria-label={t('flight.vertical')}>
+          V/S
+        </small>
         <span>{format.number(Math.round(f.vsiFpm / 10) * 10 || 0)} fpm</span>
       </div>
       <Gauge
@@ -143,7 +161,7 @@ function Instruments({ params, telemetry: f }: OptionProps) {
         value={format.number(Math.round(f.altFt))}
         unit="ft"
         ratio={f.altFt / 45000}
-        detail={`${format.number(Math.round(f.altFt * 0.3048))} m · AGL ${format.number(Math.round(f.aglFt))} ft / ${format.number(Math.round(f.aglFt * 0.3048))} m`}
+        detail={altitudeDetail}
       />
       <span className="tf-pill">
         {f.msaActive ? t('hud.terrain') : params.autopilot ? 'AP' : t('flight.manual')}
