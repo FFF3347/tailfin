@@ -9,7 +9,7 @@ export interface CityMesh {
   indices: Uint16Array;
 }
 export const CITY_STRIDE = 10;
-const MAX_VERTICES = 22_000;
+const MAX_VERTICES = 38_000;
 export type Point3 = readonly [x: number, y: number, z: number];
 
 // All surfaces of a building share a ground sample. Side faces carry
@@ -72,7 +72,7 @@ function readFootprints(bytes: ArrayBuffer, metres: number, key: string) {
     if (feature.type !== 3 || props['hide_3d']) continue;
     const height = Number(props['render_height']),
       base = Math.max(0, Number(props['render_min_height'] ?? 0));
-    if (!(height >= 18 && height <= 1000 && base < height)) continue;
+    if (!(height >= 8 && height <= 1000 && base < height)) continue;
     const [x0, z0, x1, z1] = feature.bbox() as [number, number, number, number];
     const size = feature.extent;
     if (x1 <= 0 || z1 <= 0 || x0 >= size || z0 >= size) continue;
@@ -87,7 +87,7 @@ function readFootprints(bytes: ArrayBuffer, metres: number, key: string) {
     )
       continue;
     const radius = (Math.sqrt((x1 - x0) * (z1 - z0)) * metres) / size;
-    if (radius < 6 && height < 110) continue;
+    if (radius < 3.2 && height < 55) continue;
     list.push({
       feature,
       height,
