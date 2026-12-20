@@ -123,8 +123,15 @@ function Instruments({ params, telemetry: f }: OptionProps) {
     };
   }, [cellKey, latitudeCell, longitudeCell]);
   const commune = municipality?.key === cellKey ? municipality.name : null;
-  const speedDetail = `IAS ${Math.round(f.iasKt)} kt · TAS ${Math.round(f.tasKt)} kt / ${format.number(Math.round(f.tasKt * 1.852))} km/h`;
-  const altitudeDetail = `${format.number(Math.round(f.altFt * 0.3048))} m · AGL ${format.number(Math.round(f.aglFt))} ft / ${format.number(Math.round(f.aglFt * 0.3048))} m`;
+  const speedDetail = [
+    `IAS ${Math.round(f.iasKt)} kt · TAS ${Math.round(f.tasKt)} kt / `,
+    `${format.number(Math.round(f.tasKt * 1.852))} km/h`,
+  ].join('');
+  const altitudeDetail = [
+    `${format.number(Math.round(f.altFt * 0.3048))} m · AGL `,
+    `${format.number(Math.round(f.aglFt))} ft / `,
+    `${format.number(Math.round(f.aglFt * 0.3048))} m`,
+  ].join('');
   return (
     <aside aria-label={t('hud.title')} className="tf-hud">
       <div className="tf-hud-location">
