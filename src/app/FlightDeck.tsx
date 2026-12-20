@@ -23,6 +23,7 @@ import type {
 import type { FlightNotice } from '@/ui/FlightToast';
 import { FlightHub, LoadingFlight } from '@/ui/FlightHub';
 import { preferences } from '@/platform/storage/preferences';
+import type { LaunchLocation } from '@/navigation/france-launch';
 
 function flyOver(handle: FlightRuntime, site: ReturnType<typeof findLandmarkById>, lens?: 6 | 7) {
   if (!site) return;
@@ -30,7 +31,7 @@ function flyOver(handle: FlightRuntime, site: ReturnType<typeof findLandmarkById
   if (lens) handle.setShot(lens);
 }
 
-export default function FlightDeck() {
+export default function FlightDeck({ initialLocation }: { initialLocation?: LaunchLocation }) {
   const { viewportControls } = useFlightContext();
   const [shared] = useState(() => sharedFlyby(location));
   const [params] = useState<FlightSettings>(() => ({
@@ -116,15 +117,21 @@ export default function FlightDeck() {
 
   const setup = useCallback(
     async (ctx: ThreeWebGPUContext) => {
-      const handle = await createFlight(ctx, params, viewportControls, {
-        onParamsSync: () => updateSettings({ ...params }),
-        onTelemetry: setTelemetry,
-        onCockpitToast: notify,
-        onNavigationState: setNav,
-        initialQuality: preferences.quality.read(),
-        onQuality: setQuality,
-        onRadioState: setRadio,
-      });
+      const handle = await createFlight(
+        ctx,
+        params,
+        viewportControls,
+        {
+          onParamsSync: () => updateSettings({ ...params }),
+          onTelemetry: setTelemetry,
+          onCockpitToast: notify,
+          onNavigationState: setNav,
+          initialQuality: preferences.quality.read(),
+          onQuality: setQuality,
+          onRadioState: setRadio,
+        },
+        initialLocation,
+      );
       if (!ctx.disposables.isDisposed) {
         if (shared === null) {
           notify({ type: 'flyby', reason: 'invalid' });
@@ -141,12 +148,23 @@ export default function FlightDeck() {
           }
         }
         if (ctx.disposables.isDisposed) return handle.controller;
+        if (initialLocation) {
+          handle.teleportToLocation({
+            id: initialLocation.id,
+            lat: initialLocation.lat,
+            lon: initialLocation.lon,
+            label: initialLocation.name,
+            regionTag: initialLocation.subtitle,
+            headingDeg: initialLocation.headingDeg,
+            recommendedAltM: initialLocation.recommendedAltM,
+          });
+        }
         handleRef.current = handle;
         setReady(handle);
       }
       return handle.controller;
     },
-    [viewportControls, params, notify, shared],
+    [viewportControls, params, notify, shared, initialLocation],
   );
   return (
     <>

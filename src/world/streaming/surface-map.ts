@@ -49,7 +49,8 @@ export function createSurfaceMap() {
   let cy = NaN;
 
   try {
-    if (import.meta.env['VITE_PUBLIC_PREVIEW'] === '1') throw new Error('Live surface layer disabled');
+    if (import.meta.env['VITE_PUBLIC_PREVIEW'] === '1')
+      throw new Error('Live surface layer disabled');
     worker = new Worker(new URL('./surface.worker.ts', import.meta.url), { type: 'module' });
     worker.addEventListener(
       'message',

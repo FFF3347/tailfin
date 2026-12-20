@@ -91,7 +91,14 @@ export function DestinationImage({
   place: GlobalLocationResult;
   hero?: boolean;
 }) {
-  if (import.meta.env['VITE_PUBLIC_PREVIEW'] === '1') return <div className="tf-satellite" aria-hidden="true"><div className="tf-fix"><LocateFixed size={hero ? 39 : 19} /></div></div>;
+  if (import.meta.env['VITE_PUBLIC_PREVIEW'] === '1')
+    return (
+      <div className="tf-satellite" aria-hidden="true">
+        <div className="tf-fix">
+          <LocateFixed size={hero ? 39 : 19} />
+        </div>
+      </div>
+    );
   const art = destinationArt(place.id);
   if (!art) return <SatellitePreview key={place.id} place={place} hero={hero} />;
   return (
