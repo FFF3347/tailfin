@@ -1,4 +1,5 @@
 import { Button } from '@ui-sdk/react/button';
+import { useUi } from '@/i18n/LanguageProvider';
 import type { MouseEvent } from 'react';
 import {
   isMapPointInside,
@@ -16,6 +17,7 @@ const MAP_PATH =
   'M111 333 L117 316 L129 304 L129 270 L123 241 L120 212 L105 187 L82 166 L47 150 L21 137 L12 121 L26 104 L64 104 L94 112 L114 96 L117 67 L135 54 L193 17 L234 4 L252 4 L305 12 L334 29 L384 87 L396 108 L398 121 L390 158 L366 204 L340 212 L369 220 L375 229 L390 229 L381 254 L375 291 L393 312 L381 324 L346 341 L319 345 L296 345 L258 370 L223 370 L211 362 L179 353 L155 345 L135 337 Z';
 
 export function FranceLaunchMap({ selected, onSelect }: FranceLaunchMapProps) {
+  const { t } = useUi();
   function chooseMapPoint(event: MouseEvent<HTMLElement>) {
     const svg = event.currentTarget.querySelector('svg');
     const rect = svg?.getBoundingClientRect();
@@ -55,7 +57,7 @@ export function FranceLaunchMap({ selected, onSelect }: FranceLaunchMapProps) {
   return (
     <Button
       className="tf-launch-map-button"
-      aria-label="Carte interactive de France métropolitaine. Cliquez pour choisir votre point de départ."
+      aria-label={t('launch.mapAccessibleLabel', { defaultValue: 'Carte interactive de France métropolitaine. Cliquez pour choisir votre point de départ.' })}
       onClick={chooseMapPoint}
     >
       <svg className="tf-launch-map" viewBox="0 0 460 420" aria-hidden="true" focusable="false">
@@ -84,10 +86,10 @@ export function FranceLaunchMap({ selected, onSelect }: FranceLaunchMapProps) {
           strokeWidth="2"
         />
         <text x="225" y="204" textAnchor="middle" fill="#eaf4f5" fontSize="19" letterSpacing="4">
-          FRANCE
+          {t('launch.franceLabel', { defaultValue: 'FRANCE' })}
         </text>
         <text x="225" y="229" textAnchor="middle" fill="#a9c5d0" fontSize="10" letterSpacing="2">
-          MÉTROPOLITAINE
+          {t('launch.metropolitanLabel', { defaultValue: 'MÉTROPOLITAINE' })}
         </text>
         {marker && (
           <g transform={`translate(${marker.x} ${marker.y})`} pointerEvents="none">
