@@ -93,6 +93,17 @@ afterEach(() => {
 });
 
 describe('flight dynamics and presentation', () => {
+  it('starts at 1,500 m MSL in the low-relief default region', () => {
+    const { flight } = simulator({ initialRegion: 'sf-bay', initialTargetAltM: 1_500 });
+    expect(flight.getMotion().y).toBe(1_500);
+    expect(flight.getAltitudeState()).toMatchObject({
+      selectedAltM: 1_500,
+      effectiveTargetAltM: 1_500,
+      msaFloorM: 1_000,
+      msaActive: false,
+    });
+  });
+
   it('uses the selected motion before the mesh loads and does not restart for a mesh refresh', () => {
     const factory = vi.fn<FlightModelFactory>(createFlightModel);
     const { flight, step, key } = simulator({ initialAircraft: 'a350-1000' }, factory);
