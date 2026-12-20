@@ -394,20 +394,20 @@ describe('Random global flight', () => {
 });
 
 describe('Dynamic altitude preselect, MSA protection & climb/descent kinematics', () => {
-  it('snaps target altitude to 1,000 m steps within [4000, 12000] m', () => {
+  it('snaps target altitude to 500 m steps within [500, 12000] m', () => {
     expect(snapTargetAltitudeM(4000)).toBe(4000);
     expect(snapTargetAltitudeM(12000)).toBe(12000);
-    expect(snapTargetAltitudeM(6490)).toBe(6000);
-    expect(snapTargetAltitudeM(6510)).toBe(7000);
-    expect(snapTargetAltitudeM(1200)).toBe(4000);
+    expect(snapTargetAltitudeM(6490)).toBe(6500);
+    expect(snapTargetAltitudeM(6510)).toBe(6500);
+    expect(snapTargetAltitudeM(1200)).toBe(1000);
     expect(snapTargetAltitudeM(19000)).toBe(12000);
     expect(snapTargetAltitudeM(Number.NaN)).toBe(12000);
   });
 
   it('enforces MSA terrain clearance floor over Mount Everest and high alpine peaks', () => {
-    expect(computeMsaFloorM(0)).toBe(4000);
+    expect(computeMsaFloorM(0)).toBe(1000);
     expect(computeMsaFloorM(2800)).toBe(4000);
-    expect(computeMsaFloorM(4158)).toBe(6000);
+    expect(computeMsaFloorM(4158)).toBe(5500);
     expect(computeMsaFloorM(8848)).toBe(10000);
     expect(computeMsaFloorM(11500)).toBe(12000);
 
