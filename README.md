@@ -51,7 +51,7 @@ Leave the terminal running. Open the address it prints (usually [localhost:5173]
 
 Autopilot is already flying over the Jungfrau. Press <kbd>2</kbd> to enter the flight deck, drag to look around, then press <kbd>K</kbd> to take your first photograph.
 
-Press <kbd>Esc</kbd> to open the flight menu. The globe switches between 13 interface languages. In **Graphics**, leave quality on automatic or pick a fixed preset.
+Press <kbd>Esc</kbd> to open the flight menu. On a phone, use the **Menu** shortcut at the top of the flight view. The globe switches between 13 interface languages. In **Graphics**, leave quality on automatic or pick a fixed preset. **Low performance** reduces the render resolution and cloud detail to ease the GPU load on less powerful devices. The FPS readout shows the renderer’s current frame rate.
 
 > **Please don’t host Tailfin publicly with the default settings.** Some map data and place searches rely on free public services. Traffic from multiple players can strain providers’ servers and bandwidth, exceed [usage limits](docs/third-party.md) and disrupt service for others.
 
@@ -90,7 +90,7 @@ Tap to make small corrections. Hold to keep turning or pitching. When you let go
 | Look around                  | <kbd>Drag</kbd>                                       | <kbd>RS</kbd>                                           |
 | Reset                        | <kbd>R</kbd>                                          | —                                                       |
 
-Pull the left stick (LS) back to raise the nose. Push it forward to lower the nose. Use the right stick (RS) to look around. On fixed-gear aircraft the landing gear shortcuts also cycle the flaps.
+Pull the left stick (LS) back to raise the nose. Push it forward to lower the nose. Use the right stick (RS) to look around. On touchscreens, use the on-screen directional pad for pitch and roll, with separate throttle, rudder and level controls. Hold a control to keep applying input; release it to stop. On fixed-gear aircraft the landing gear shortcuts also cycle the flaps.
 
 Open **Flight → Shortcuts** to see what <kbd>V</kbd> or D-pad down does on your aircraft.
 
