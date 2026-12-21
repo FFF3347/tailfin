@@ -112,6 +112,9 @@ export function ThreeWebGPUViewport({
   className = 'h-full w-full',
 }: ThreeWebGPUViewportProps) {
   const [failure, setFailure] = useState<Error | null>(null);
+  const [recoveryAttempt, setRecoveryAttempt] = useState(0);
+  const [recoveryMessage, setRecoveryMessage] = useState<string | null>(null);
+  const [recoveryExhausted, setRecoveryExhausted] = useState(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const setupRef = useRef(setup);
   setupRef.current = setup;
@@ -210,9 +213,16 @@ export function ThreeWebGPUViewport({
         const backendLabel = isWebGPU ? 'WebGPU (TSL)' : 'WebGL2 (TSL)';
         if (!isWebGPU) throw new Error('A WebGPU adapter is required');
         renderer.onDeviceLost = (details) => {
-          if (!cancelled) {
-            cancelAnimationFrame(rafId);
-            setFailure(new Error(details.message || 'Graphics device lost'));
+          if (cancelled) return;
+          cancelAnimationFrame(rafId);
+          const reason = details.message || 'Graphics device lost';
+          console.error('[ThreeWebGPUViewport] WebGPU device lost:', reason, details);
+          if (recoveryAttempt < 2) {
+            setRecoveryMessage(`Périphérique graphique perdu (${reason}). Recréation du moteur…`);
+            setRecoveryAttempt((attempt) => attempt + 1);
+          } else {
+            setRecoveryMessage(`Le moteur graphique n’a pas pu être rétabli (${reason}).`);
+            setRecoveryExhausted(true);
           }
         };
         telemetry.setBackend(backendLabel);
@@ -319,9 +329,15 @@ export function ThreeWebGPUViewport({
           });
         };
 
+        let recoveryCleared = false;
         const tick = (now: number) => {
           if (cancelled || manualLoop) return;
           rafId = requestAnimationFrame(tick);
+          if (!recoveryCleared) {
+            recoveryCleared = true;
+            setRecoveryMessage(null);
+            setRecoveryExhausted(false);
+          }
 
           const rawDeltaMs = now - lastTime;
           lastTime = now;
@@ -404,8 +420,33 @@ export function ThreeWebGPUViewport({
     toneMapping,
     toneMappingExposure,
     viewportControls,
+    recoveryAttempt,
   ]);
 
   if (failure) throw failure;
-  return <div ref={containerRef} className={`relative overflow-hidden ${className}`} />;
+  return (
+    <div ref={containerRef} className={`relative overflow-hidden ${className}`}>
+      {recoveryMessage && (
+        <div
+          role="status"
+          className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-black/80 px-6 text-center text-white"
+        >
+          <p>{recoveryMessage}</p>
+          {recoveryExhausted && (
+            <button
+              type="button"
+              className="rounded-lg bg-white px-4 py-2 font-semibold text-black"
+              onClick={() => {
+                setRecoveryExhausted(false);
+                setRecoveryAttempt(0);
+                setRecoveryMessage('Nouvelle tentative de démarrage du moteur graphique…');
+              }}
+            >
+              Réessayer
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
 }
