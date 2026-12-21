@@ -16,11 +16,26 @@
   font: 600 10px var(--tf-mono);
   pointer-events: none;
 }
-.tf-fps svg { color: var(--tf-accent); }
-.tf-fps strong { color: var(--tf-ink); font-size: 12px; }
-.tf-menu-label { display: none; }
+
+.tf-fps svg {
+  color: var(--tf-accent);
+}
+
+.tf-fps strong {
+  color: var(--tf-ink);
+  font-size: 12px;
+}
+
+.tf-menu-label {
+  display: none;
+}
 
 @media (hover: none), (pointer: coarse), (max-width: 700px) {
+  .tf-hotspot:is(:hover, :has(:focus-visible)) {
+    width: auto;
+    height: auto;
+  }
+
   .tf-hotspot {
     position: fixed;
     z-index: 18;
@@ -30,6 +45,7 @@
     height: auto;
     padding: 0;
   }
+
   .tf-hotspot .tf-quick {
     opacity: 1;
     pointer-events: auto;
@@ -38,10 +54,12 @@
     padding: 4px;
     gap: 2px;
   }
+
   .tf-hotspot .tf-quick button {
     min-width: 38px;
     height: 38px;
   }
+
   .tf-hotspot .tf-quick .tf-menu-button {
     min-width: 76px;
     gap: 6px;
@@ -50,8 +68,16 @@
     border: 1px solid rgba(255, 202, 132, 0.38);
     color: var(--tf-accent);
   }
-  .tf-menu-label { display: inline; font-size: 12px; font-weight: 650; }
-  .tf-hotspot .tf-touch-hint { display: none; }
+
+  .tf-menu-label {
+    display: inline;
+    font-size: 12px;
+    font-weight: 650;
+  }
+
+  .tf-hotspot .tf-touch-hint {
+    display: none;
+  }
 
   .tf-hud {
     z-index: 13;
@@ -62,30 +88,94 @@
     padding: 7px 8px;
     border-radius: 9px;
   }
+
   .tf-hud .tf-hud-location {
     max-width: clamp(62px, 19vw, 105px);
     padding-right: 7px;
     font-size: 10px;
   }
+
   .tf-hud .tf-hud-location span,
-  .tf-hud .tf-hud-commune { max-width: 100%; }
-  .tf-hud .tf-hud-commune { font-size: 8px; }
-  .tf-hud .tf-hud-location > small:last-child { display: none; }
-  .tf-gauge { min-width: 48px; gap: 3px; }
-  .tf-gauge > small { font-size: 8px; }
-  .tf-gauge-dial { width: clamp(42px, 12vw, 54px); height: clamp(42px, 12vw, 54px); }
-  .tf-gauge-needle { top: 6px; height: 16px; transform-origin: 50% 16px; }
-  .tf-gauge-dial strong { margin-top: 8px; font-size: 10px; }
-  .tf-gauge-unit, .tf-gauge-detail { font-size: 7px; }
-  .tf-hud-readout { gap: 2px; font-size: 9px; }
-  .tf-hud-readout small { font-size: 8px; }
-  .tf-pill { font-size: 8px; }
+  .tf-hud .tf-hud-commune {
+    max-width: 100%;
+  }
+
+  .tf-hud .tf-hud-commune {
+    font-size: 8px;
+  }
+
+  .tf-hud .tf-hud-location > small:last-child {
+    display: none;
+  }
+
+  .tf-gauge {
+    min-width: 48px;
+    gap: 3px;
+  }
+
+  .tf-gauge > small {
+    font-size: 8px;
+  }
+
+  .tf-gauge-dial {
+    width: clamp(42px, 12vw, 54px);
+    height: clamp(42px, 12vw, 54px);
+  }
+
+  .tf-gauge-needle {
+    top: 6px;
+    height: 16px;
+    transform-origin: 50% 16px;
+  }
+
+  .tf-gauge-dial strong {
+    margin-top: 8px;
+    font-size: 10px;
+  }
+
+  .tf-gauge-unit,
+  .tf-gauge-detail {
+    font-size: 7px;
+  }
+
+  .tf-hud-readout {
+    gap: 2px;
+    font-size: 9px;
+  }
+
+  .tf-hud-readout small {
+    font-size: 8px;
+  }
+
+  .tf-pill {
+    font-size: 8px;
+  }
 }
+
 @media (max-width: 390px) {
-  .tf-hotspot .tf-quick { gap: 0; }
-  .tf-hotspot .tf-quick button { min-width: 34px; height: 36px; }
-  .tf-hotspot .tf-quick button:not(.tf-menu-button) { min-width: 32px; }
-  .tf-hotspot .tf-quick button kbd { display: none; }
-  .tf-hud { gap: 5px; padding: 6px; }
-  .tf-hud .tf-hud-location { max-width: 56px; }
+  .tf-hotspot .tf-quick {
+    gap: 0;
+  }
+
+  .tf-hotspot .tf-quick button {
+    min-width: 34px;
+    height: 36px;
+  }
+
+  .tf-hotspot .tf-quick button:not(.tf-menu-button) {
+    min-width: 32px;
+  }
+
+  .tf-hotspot .tf-quick button kbd {
+    display: none;
+  }
+
+  .tf-hud {
+    gap: 5px;
+    padding: 6px;
+  }
+
+  .tf-hud .tf-hud-location {
+    max-width: 56px;
+  }
 }
