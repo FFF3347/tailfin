@@ -191,7 +191,11 @@ function FpsCounter() {
     return () => cancelAnimationFrame(raf);
   }, []);
   return (
-    <output className="tf-fps" aria-label={'Performance: ' + fps + ' FPS'} title="Images par seconde">
+    <output
+      className="tf-fps"
+      aria-label={'Performance: ' + fps + ' FPS'}
+      title="Images par seconde"
+    >
       <Activity size={13} aria-hidden="true" />
       <strong>{fps || '—'}</strong>
       <span>FPS</span>
