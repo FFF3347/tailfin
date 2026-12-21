@@ -252,14 +252,14 @@ export const messages = {
   },
   quality: {
     auto: 'Auto',
-    performance: 'Performance',
+    performance: 'Low performance',
     balanced: 'Balanced',
     high: 'High',
     ultra: 'Ultra',
   },
   qualityHint: {
     auto: 'Adapt to measured frame times',
-    performance: 'Prioritize fluid motion',
+    performance: 'Reduce GPU load and visual detail for smoother motion',
     balanced: 'Moderate cloud and display resolution',
     high: 'Fine clouds and a sharp flight deck',
     ultra: 'Maximum detail for powerful GPUs',
