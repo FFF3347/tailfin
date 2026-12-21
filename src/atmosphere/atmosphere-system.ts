@@ -1,4 +1,5 @@
 import { DisposableBag } from '@engine/core/disposable';
+import { isAppleMobileDevice } from '@engine/three/device-capabilities';
 import { createLightningPass } from './weather/lightning-pass';
 import { createFlightPrecipitation } from './weather/flight-precipitation';
 import { float } from 'three/tsl';
@@ -108,7 +109,7 @@ export function createAtmosphereClouds(
     detail3DTexture,
   });
 
-  const volume = createCloudVolume(uniforms);
+  const volume = createCloudVolume(uniforms, isAppleMobileDevice());
   disposables.add(() => volume.dispose());
   const evalSkyRadiance = createSkyRadianceEval(uniforms);
   const rig = createAtmosphereLightingRig({
