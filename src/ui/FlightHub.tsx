@@ -6,7 +6,6 @@ import { useFlightContext } from '@engine/core/FlightContext';
 import { useViewportControls } from '@engine/core/viewport-controls';
 import { Button } from '@ui-sdk/react/button';
 import {
-  Activity,
   Camera,
   ChevronDown,
   Eye,
@@ -172,24 +171,7 @@ function Instruments({ params, telemetry: f }: OptionProps) {
   );
 }
 
-function FpsCounter() {
-  const [fps, setFps] = useState(0);
-  useEffect(() => {
-    let frames = 0;
-    let startedAt = performance.now();
-    let raf = 0;
-    const tick = (now: number) => {
-      frames += 1;
-      if (now - startedAt >= 500) {
-        setFps(Math.round((frames * 1000) / (now - startedAt)));
-        frames = 0;
-        startedAt = now;
-      }
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, []);
+function FpsCounter({ fps }: { fps: number }) {
   return (
     <output
       className="tf-fps"
@@ -197,7 +179,7 @@ function FpsCounter() {
       title="Images par seconde"
     >
       <Activity size={13} aria-hidden="true" />
-      <strong>{fps || '—'}</strong>
+      <strong>{fps > 0 ? Math.round(fps) : '—'}</strong>
       <span>FPS</span>
     </output>
   );
@@ -306,7 +288,7 @@ export function FlightHub(props: HubProps) {
     <div className="tf-ui">
       {!open && (
         <>
-          <FpsCounter />
+          <FpsCounter fps={handle.getMetrics().fps} />
           <nav className="tf-hotspot" aria-label={t('hud.shortcuts')}>
             <div className="tf-quick">
               <Button
