@@ -6,6 +6,7 @@ import { useFlightContext } from '@engine/core/FlightContext';
 import { useViewportControls } from '@engine/core/viewport-controls';
 import { Button } from '@ui-sdk/react/button';
 import {
+  Activity,
   Camera,
   ChevronDown,
   Eye,
@@ -27,6 +28,7 @@ import { photograph } from '@/capture/flight-album';
 import { FlightMenu, type Page } from './menu/FlightMenu';
 import type { OptionProps } from './menu/FlightOptions';
 import './hub.css';
+import './mobile-flight-hud.css';
 import './menu/menu.css';
 import './atlas/atlas.css';
 import './menu/panels.css';
@@ -167,6 +169,33 @@ function Instruments({ params, telemetry: f }: OptionProps) {
         {f.msaActive ? t('hud.terrain') : params.autopilot ? 'AP' : t('flight.manual')}
       </span>
     </aside>
+  );
+}
+
+function FpsCounter() {
+  const [fps, setFps] = useState(0);
+  useEffect(() => {
+    let frames = 0;
+    let startedAt = performance.now();
+    let raf = 0;
+    const tick = (now: number) => {
+      frames += 1;
+      if (now - startedAt >= 500) {
+        setFps(Math.round((frames * 1000) / (now - startedAt)));
+        frames = 0;
+        startedAt = now;
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+  return (
+    <output className="tf-fps" aria-label={'Performance: ' + fps + ' FPS'} title="Images par seconde">
+      <Activity size={13} aria-hidden="true" />
+      <strong>{fps || '—'}</strong>
+      <span>FPS</span>
+    </output>
   );
 }
 
