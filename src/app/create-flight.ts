@@ -413,14 +413,66 @@ export async function createFlight(
   lastReportedTileCount = initialTileStats.baseTilesLoaded + initialTileStats.detailTilesLoaded;
   ctx.setTelemetryExtra({ entities: lastReportedTileCount, entityLabel: 'earth tiles' });
 
+  // Keep the flight session alive if an optional GPU pass fails. On iOS,
+  // a synchronous render exception previously escaped setup/the RAF callback:
+  // simulation + HUD could continue while the canvas stayed on its last frame.
+  let cityLightingEnabled = true;
+  let cloudPassEnabled = true;
+  let postPipelineEnabled = true;
+  let directRenderEnabled = true;
+  const reportRenderFallback = (pass: string, error: unknown) => {
+    console.warn(
+      `[Tailfin WebGPU recovery] ${pass} failed; switching to a simpler render path.`,
+      error,
+    );
+  };
+  const render = () => {
+    if (cityLightingEnabled) {
+      try {
+        terrain.renderCityLighting(renderer, camera);
+      } catch (error) {
+        cityLightingEnabled = false;
+        reportRenderFallback('city lighting', error);
+      }
+    }
+    if (cloudPassEnabled) {
+      try {
+        atmosphere.updateCloudPass?.(renderer, camera, null);
+      } catch (error) {
+        cloudPassEnabled = false;
+        reportRenderFallback('volumetric cloud pass', error);
+      }
+    }
+    if (postPipelineEnabled) {
+      try {
+        renderPipeline.render();
+        return;
+      } catch (error) {
+        postPipelineEnabled = false;
+        reportRenderFallback('post-processing pipeline', error);
+      }
+    }
+    if (directRenderEnabled) {
+      try {
+        renderer.setRenderTarget(null);
+        renderer.render(scene, camera);
+      } catch (error) {
+        directRenderEnabled = false;
+        reportRenderFallback('direct scene render', error);
+      }
+    }
+  };
+
   viewportControls.setLoadingProgress(0.9);
   // iOS WebGPU can stall in compileAsync; let its first live render compile on demand.
   if (!isAppleMobileDevice()) await precompileSceneAsync(renderer, scene, camera, disposables);
   if (!disposables.isDisposed) {
-    terrain.renderCityLighting(renderer, camera);
-    atmosphere.updateCloudPass?.(renderer, camera, null);
-    renderPipeline.render();
-    fleet.action?.prepare?.(renderPipeline.drawOffscreen);
+    render();
+    try {
+      fleet.action?.prepare?.(renderPipeline.drawOffscreen);
+    } catch (error) {
+      reportRenderFallback('fleet action preparation', error);
+    }
   }
   const readyMs = Math.round(performance.now() - setupStartMs);
   viewportControls.setLoadingProgress(null);
@@ -453,11 +505,6 @@ export async function createFlight(
     cycleRadio: director.cycleRadio,
   });
 
-  const render = () => {
-    terrain.renderCityLighting(renderer, camera);
-    atmosphere.updateCloudPass?.(renderer, camera, null);
-    renderPipeline.render();
-  };
   const shutter = createFlightShutter(canvas, render, () => disposables.isDisposed);
   const controller: ThreeWebGPUController = {
     observeFrameTime: quality.observe,
