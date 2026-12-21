@@ -257,14 +257,14 @@ export const messages = {
   },
   quality: {
     auto: 'Auto',
-    performance: 'Performances',
+    performance: 'Mode allégé',
     balanced: 'Équilibrée',
     high: 'Élevée',
     ultra: 'Ultra',
   },
   qualityHint: {
     auto: 'Selon le temps de rendu mesuré',
-    performance: 'Privilégie la fluidité',
+    performance: 'Réduit fortement la charge GPU et les détails pour gagner en fluidité',
     balanced: 'Résolution modérée des nuages et de l’image',
     high: 'Nuages détaillés et cockpit net',
     ultra: 'Détails maximaux sur GPU puissant',

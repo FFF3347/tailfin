@@ -21,8 +21,8 @@ export interface QualityStatus {
 
 export const FLIGHT_BUDGETS: Record<DetailLevel, FlightBudget> = {
   performance: {
-    screen: { pixels: 1_296_000, minDpr: 0.8, maxDpr: 1 },
-    clouds: { scale: 0.49, raw: 720, resolve: 1440 },
+    screen: { pixels: 900_000, minDpr: 0.7, maxDpr: 0.85 },
+    clouds: { scale: 0.35, raw: 512, resolve: 1024 },
   },
   balanced: {
     screen: { pixels: 2_332_800, minDpr: 1, maxDpr: 1.5 },

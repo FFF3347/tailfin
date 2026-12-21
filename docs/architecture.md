@@ -9,6 +9,10 @@
 3. [Terrain](../src/world/streaming/atlas-streamer.ts) recentres the local frame as the aircraft moves. An origin shift preserves the world positions of other actors. A teleport starts a new flight context and ends the activity.
 4. Sky, terrain, sound and aircraft share the same conditions. Keep camera motion continuous across a turn. A deliberate cut invalidates the cloud history so the previous view cannot bleed into the next one.
 
+## Rendering quality and performance
+
+The [flight quality budget](../src/engine/core/flight-quality.ts) defines the screen and cloud-pass budgets for the `performance`, `balanced`, `high` and `ultra` presets. The **Low performance** preset is intended for devices with limited GPU headroom: it caps the display pixel budget at 900,000, constrains device-pixel ratio to 0.7–0.85 and reduces cloud sampling (`scale: 0.35`, 512 raw samples and 1,024 resolve samples). These are rendering-quality trade-offs; they do not change the flight model or simulation clock. **Auto** remains a separate adaptive quality choice based on measured frame times. The flight HUD’s FPS indicator subscribes to the existing [telemetry store](../src/engine/core/telemetry.ts), rather than running its own animation loop.
+
 ## Choosing an extension point
 
 - **Paint only.** Add a [scheme](../src/config/liveries.catalog.ts) to the compatible [fleet entries](../src/config/fleet.catalog.ts). The first scheme is the default.

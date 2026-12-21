@@ -4,8 +4,10 @@ import { useUi } from '@/i18n/LanguageProvider';
 import { FlightToast, type FlightNotice } from './FlightToast';
 import { useFlightContext } from '@engine/core/FlightContext';
 import { useViewportControls } from '@engine/core/viewport-controls';
+import { useTelemetrySnapshot } from '@engine/core/telemetry';
 import { Button } from '@ui-sdk/react/button';
 import {
+  Activity,
   Camera,
   ChevronDown,
   Eye,
@@ -27,6 +29,7 @@ import { photograph } from '@/capture/flight-album';
 import { FlightMenu, type Page } from './menu/FlightMenu';
 import type { OptionProps } from './menu/FlightOptions';
 import './hub.css';
+import './mobile-flight-hud.css';
 import './menu/menu.css';
 import './atlas/atlas.css';
 import './menu/panels.css';
@@ -170,6 +173,22 @@ function Instruments({ params, telemetry: f }: OptionProps) {
   );
 }
 
+function FpsCounter() {
+  const { telemetry } = useFlightContext();
+  const { fps } = useTelemetrySnapshot(telemetry);
+  return (
+    <output
+      className="tf-fps"
+      aria-label={'Performance: ' + fps + ' FPS'}
+      title="Images par seconde"
+    >
+      <Activity size={13} aria-hidden="true" />
+      <strong>{fps > 0 ? Math.round(fps) : '—'}</strong>
+      <span>FPS</span>
+    </output>
+  );
+}
+
 interface HubProps extends OptionProps {
   nav: NavigationStatusEvent;
   quality: QualityStatus;
@@ -273,6 +292,7 @@ export function FlightHub(props: HubProps) {
     <div className="tf-ui">
       {!open && (
         <>
+          <FpsCounter />
           <nav className="tf-hotspot" aria-label={t('hud.shortcuts')}>
             <div className="tf-quick">
               <Button
@@ -326,6 +346,7 @@ export function FlightHub(props: HubProps) {
                 onClick={() => menu()}
               >
                 <Settings2 size={19} />
+                <span className="tf-menu-label">{t('menu.title')}</span>
                 <kbd>Esc</kbd>
               </Button>
             </div>
