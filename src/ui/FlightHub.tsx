@@ -6,6 +6,7 @@ import { useFlightContext } from '@engine/core/FlightContext';
 import { useViewportControls } from '@engine/core/viewport-controls';
 import { Button } from '@ui-sdk/react/button';
 import {
+  Activity,
   Camera,
   ChevronDown,
   Eye,
