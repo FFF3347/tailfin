@@ -302,6 +302,7 @@ export function FlightHub(props: HubProps) {
     <div className="tf-ui">
       {!open && (
         <>
+          <FpsCounter />
           <nav className="tf-hotspot" aria-label={t('hud.shortcuts')}>
             <div className="tf-quick">
               <Button
@@ -355,6 +356,7 @@ export function FlightHub(props: HubProps) {
                 onClick={() => menu()}
               >
                 <Settings2 size={19} />
+                <span className="tf-menu-label">Menu</span>
                 <kbd>Esc</kbd>
               </Button>
             </div>
