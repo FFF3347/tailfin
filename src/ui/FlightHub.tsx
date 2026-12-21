@@ -4,6 +4,7 @@ import { useUi } from '@/i18n/LanguageProvider';
 import { FlightToast, type FlightNotice } from './FlightToast';
 import { useFlightContext } from '@engine/core/FlightContext';
 import { useViewportControls } from '@engine/core/viewport-controls';
+import { useTelemetrySnapshot } from '@engine/core/telemetry';
 import { Button } from '@ui-sdk/react/button';
 import {
   Activity,
@@ -172,7 +173,9 @@ function Instruments({ params, telemetry: f }: OptionProps) {
   );
 }
 
-function FpsCounter({ fps }: { fps: number }) {
+function FpsCounter() {
+  const { telemetry } = useFlightContext();
+  const { fps } = useTelemetrySnapshot(telemetry);
   return (
     <output
       className="tf-fps"
@@ -289,7 +292,7 @@ export function FlightHub(props: HubProps) {
     <div className="tf-ui">
       {!open && (
         <>
-          <FpsCounter fps={handle.getMetrics().fps} />
+          <FpsCounter />
           <nav className="tf-hotspot" aria-label={t('hud.shortcuts')}>
             <div className="tf-quick">
               <Button
