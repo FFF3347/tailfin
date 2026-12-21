@@ -1,4 +1,5 @@
 import { useFlightContext } from '@engine/core/FlightContext';
+import { isAppleMobileDevice } from '@engine/three/device-capabilities';
 import { type ThreeWebGPUContext, ThreeWebGPUViewport } from '@engine/three/ThreeWebGPUViewport';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { DEFAULT_FLIGHT_SETTINGS } from '@/config/constants';
@@ -130,7 +131,8 @@ export default function FlightDeck({
           onTelemetry: setTelemetry,
           onCockpitToast: notify,
           onNavigationState: setNav,
-          initialQuality: preferences.quality.read(),
+          // Start iPhone/iPad on the safest preset before the first live frame.
+          initialQuality: isAppleMobileDevice() ? 'performance' : preferences.quality.read(),
           onQuality: setQuality,
           onRadioState: setRadio,
         },

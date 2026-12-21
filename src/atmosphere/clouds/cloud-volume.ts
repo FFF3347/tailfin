@@ -217,9 +217,11 @@ function createCascade(u: AtmosphereUniforms, side: number, layers: number, spac
   return { field, light, diffuse, uvw, distanceFromCenter, update, dispose };
 }
 
-export function createCloudVolume(u: AtmosphereUniforms) {
-  const near = createCascade(u, 256, 56, 160);
-  const far = createCascade(u, 208, 32, 1200);
+export function createCloudVolume(u: AtmosphereUniforms, compact = false) {
+  // Apple mobile GPUs use a smaller voxel cache: roughly 1/8 the storage and
+  // compute work per cascade while retaining both near and far cloud layers.
+  const near = createCascade(u, compact ? 128 : 256, compact ? 28 : 56, 160);
+  const far = createCascade(u, compact ? 104 : 208, compact ? 16 : 32, 1200);
   let lastCoverage = -1;
   let lastLayerTop = -1;
   let lastBase = -1;

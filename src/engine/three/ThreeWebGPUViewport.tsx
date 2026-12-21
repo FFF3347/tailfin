@@ -4,6 +4,7 @@ import type { TelemetryFrameStats } from '@engine/core/telemetry';
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three/webgpu';
 import { disposeObject3D } from './dispose';
+import { isAppleMobileDevice } from './device-capabilities';
 
 /**
  * Compensates Three.js vertical FOV on portrait and narrow viewports (`aspect < 1.15`) so
@@ -129,6 +130,11 @@ export function ThreeWebGPUViewport({
     let extraTelemetry: Pick<TelemetryFrameStats, 'entities' | 'entityLabel'> = {};
 
     const disposables = new DisposableBag();
+    const appleMobile = isAppleMobileDevice();
+    if (appleMobile) {
+      // Apply the mobile pixel cap before renderer allocation, not after scene setup.
+      viewportControls.setRenderBudget({ pixels: 900_000, minDpr: 0.7, maxDpr: 0.85 });
+    }
 
     const width = Math.max(container.clientWidth, 1);
     const height = Math.max(container.clientHeight, 1);
@@ -140,9 +146,9 @@ export function ThreeWebGPUViewport({
     let currentDpr = getDpr(width, height);
 
     const renderer = new THREE.WebGPURenderer({
-      antialias,
+      antialias: antialias && !appleMobile,
       alpha,
-      powerPreference: 'high-performance',
+      powerPreference: appleMobile ? 'low-power' : 'high-performance',
     });
 
     renderer.setPixelRatio(currentDpr);
