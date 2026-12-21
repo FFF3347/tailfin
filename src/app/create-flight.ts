@@ -416,10 +416,16 @@ export async function createFlight(
   // Keep the flight session alive if an optional GPU pass fails. On iOS,
   // a synchronous render exception previously escaped setup/the RAF callback:
   // simulation + HUD could continue while the canvas stayed on its last frame.
-  let cityLightingEnabled = true;
-  let cloudPassEnabled = true;
-  let postPipelineEnabled = true;
-  let directRenderEnabled = true;
+  // iOS Safari can freeze the presented WebGPU image while JavaScript and the
+  // HUD continue running. Start Apple mobile devices on the simplest render path:
+  // avoid the extra city-lighting, volumetric-cloud and post-processing GPU passes.
+  const appleMobileRenderPath = isAppleMobileDevice();
+  let cityLightingEnabled = !appleMobileRenderPath;
+  let cloudPassEnabled = !appleMobileRenderPath;
+  let postPipelineEnabled = !appleMobileRenderPath;
+  // A transient direct-render exception must not permanently disable the only
+  // remaining render path. Retry on the next frame and report recovery once.
+  let directRenderFailures = 0;
   const reportRenderFallback = (pass: string, error: unknown) => {
     console.warn(
       `[Tailfin WebGPU recovery] ${pass} failed; switching to a simpler render path.`,
@@ -452,13 +458,24 @@ export async function createFlight(
         reportRenderFallback('post-processing pipeline', error);
       }
     }
-    if (directRenderEnabled) {
-      try {
-        renderer.setRenderTarget(null);
-        renderer.render(scene, camera);
-      } catch (error) {
-        directRenderEnabled = false;
-        reportRenderFallback('direct scene render', error);
+    try {
+      renderer.setRenderTarget(null);
+      renderer.render(scene, camera);
+      if (directRenderFailures > 0) {
+        console.info(
+          `[Tailfin WebGPU recovery] Direct scene rendering recovered after ${directRenderFailures} failed frame(s).`,
+        );
+        directRenderFailures = 0;
+      }
+    } catch (error) {
+      directRenderFailures++;
+      // Keep retrying: WebGPU can recover from a transient frame-level failure.
+      // Throttle diagnostics so a persistent device failure does not flood logs.
+      if (directRenderFailures === 1 || directRenderFailures % 120 === 0) {
+        console.error(
+          `[Tailfin WebGPU recovery] Direct scene render failed (${directRenderFailures} consecutive frame(s)); retrying.`,
+          error,
+        );
       }
     }
   };
