@@ -360,7 +360,7 @@ export function FlightHub(props: HubProps) {
                 onClick={() => menu()}
               >
                 <Settings2 size={19} />
-                <span className="tf-menu-label">Menu</span>
+                <span className="tf-menu-label">{t('menu.title')}</span>
                 <kbd>Esc</kbd>
               </Button>
             </div>
