@@ -170,6 +170,15 @@ function Instruments({ params, telemetry: f }: OptionProps) {
       <span className="tf-pill">
         {f.msaActive ? t('hud.terrain') : params.autopilot ? 'AP' : t('flight.manual')}
       </span>
+      {params.aircraft === 'mirage-2000' && (() => {
+        const speedOfSoundKt = Math.sqrt(1.4 * 287.05 * Math.max(180, f.oatC + 273.15)) * 1.943844;
+        const mach = f.tasKt / speedOfSoundKt;
+        return (
+          <span className="tf-pill tf-mach" aria-live="polite">
+            M {mach.toFixed(2)} · {mach >= 1 ? 'SUPERSONIQUE' : 'SUBSONIQUE'}
+          </span>
+        );
+      })()}
     </aside>
   );
 }
@@ -236,6 +245,41 @@ export function FlightHub(props: HubProps) {
     }
   }, [handle, notify, params]);
   const open = chrome?.controlsOpen ?? false;
+  const openRef = useRef(open);
+  const gamepadStartPressed = useRef(false);
+  openRef.current = open;
+  useEffect(() => {
+    if (!chrome || chrome.cleanCaptureMode) return;
+    let frame = 0;
+    let active = true;
+    const pollStartButton = () => {
+      if (!active) return;
+      let pressed = false;
+      try {
+        const pads = navigator.getGamepads?.() ?? [];
+        for (const pad of pads) {
+          if (!pad?.connected || pad.mapping !== 'standard') continue;
+          const start = pad.buttons[9];
+          if (start && (start.pressed || start.value >= 0.5)) {
+            pressed = true;
+            break;
+          }
+        }
+      } catch {
+        // Gamepad access may be blocked by the browser or embedding page.
+      }
+      if (pressed && !gamepadStartPressed.current && !openRef.current) {
+        chrome.setControlsOpen(true);
+      }
+      gamepadStartPressed.current = pressed;
+      frame = window.requestAnimationFrame(pollStartButton);
+    };
+    frame = window.requestAnimationFrame(pollStartButton);
+    return () => {
+      active = false;
+      window.cancelAnimationFrame(frame);
+    };
+  }, [chrome]);
   useEffect(() => {
     if (!chrome || initialMenuOpened.current) return;
     initialMenuOpened.current = true;

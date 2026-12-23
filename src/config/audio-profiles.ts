@@ -48,3 +48,13 @@ export const TURBOFAN_AUDIO: AudioProfile = {
   windRangeKt: 248,
   windGain: 0.325,
 };
+
+
+export const AFTERBURNING_TURBOFAN_AUDIO: AudioProfile = {
+  ...TURBOFAN_AUDIO,
+  turbofans: { stationsM: [0], blades: 28, gain: 1.55 },
+  cabinGain: 0.48,
+  cabinCutoffHz: 1_650,
+  windRangeKt: 1_300,
+  windGain: 0.46,
+};

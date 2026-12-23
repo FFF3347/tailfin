@@ -89,6 +89,17 @@ describe('aircraft runtime registry', () => {
     expect(loadCompressedGLB).not.toHaveBeenCalled();
   });
 
+  it('assembles the Mirage 2000 procedurally without downloading a placeholder GLB', async () => {
+    const bag = new DisposableBag();
+    const { frame } = await loadAirframe('mirage-2000', bag, environment());
+    expect(frame.root.name).toBe('Mirage2000');
+    expect(frame.root.getObjectByName('DeltaWing')).toBeDefined();
+    expect(frame.root.getObjectByName('Pilot_Eye_Anchor')).toBeDefined();
+    expect(frame.rig.surfaces.has('Skin')).toBe(true);
+    expect(loadCompressedGLB).not.toHaveBeenCalled();
+    bag.dispose();
+  });
+
   it('rejects a missing scene node before creating any panel or attaching controls', async () => {
     const id = 'a350-1000';
     const glb = model(id);
