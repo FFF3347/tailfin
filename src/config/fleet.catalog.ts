@@ -61,6 +61,7 @@ const cirrusTexture = <Name extends string>(name: Name) =>
   `${SR22T}/textures/${name}.webp` as const;
 
 export const FLEET = {
+  // Fork addition: dedicated Mirage 2000 entry with its supersonic flight profile.
   'mirage-2000': {
     manufacturer: 'Dassault',
     model: 'Mirage 2000',
