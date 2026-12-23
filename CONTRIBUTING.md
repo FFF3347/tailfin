@@ -21,6 +21,12 @@ Maintainers review the player-visible result, passing checks and unresolved risk
 
 The [changelog](CHANGELOG.md) is updated when preparing a release. With a full Git history, preview the entries with `pnpm changelog --dry-run` and run `pnpm changelog` to update the file for review.
 
+## Repository hygiene
+
+Run `pnpm clean` to remove generated Vite builds and test coverage (`dist/`, `dist-ssr/` and `coverage/`). It does not remove dependencies, source assets or personal export folders. Do not commit `node_modules/`, build output or local test reports.
+
+Keep large media intentional: preserve the README animation and its reduced-motion still, retain the matching AVIF/WebP dimensions and frame count, and run `pnpm verify` after changing documentation media. Do not delete a model or texture solely because it is large; first confirm that the asset is not referenced by the fleet, a build script or a test.
+
 ## Repository media
 
 Keep original footage and personal information out of the repository. [Credit the sources](docs/third-party.md) behind new assets and identify the terms that permit redistribution.

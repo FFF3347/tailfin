@@ -40,7 +40,8 @@
     "check": "pnpm format:check && pnpm lint && pnpm lint:py && pnpm test:coverage && pnpm verify && pnpm build",
     "playtest": "node scripts/playtest.mjs",
     "playtest:clouds": "node scripts/playtest-clouds.mjs",
-    "playtest:fleet": "node scripts/fleet-smoke.mjs"
+    "playtest:fleet": "node scripts/fleet-smoke.mjs",
+    "clean": "node scripts/clean.mjs"
   },
   "lint-staged": {
     "*": "oxfmt --check --no-error-on-unmatched-pattern",
