@@ -41,6 +41,8 @@ export function createFlightPipeline(
     const velocityTexture = scenePass.getTextureNode('velocity');
     temporalAA = traa(sceneColor, sceneDepth, velocityTexture, camera);
     temporalAA.maxVelocityLength = 96;
+    const size = ctx.getSize();
+    temporalAA.setSize(Math.round(size.width * size.dpr), Math.round(size.height * size.dpr));
     // Keep motion blur restrained: the flight camera moves quickly and a full
     // velocity blur would soften the entire landscape rather than add realism.
     sceneBeauty = motionBlur(temporalAA, velocityTexture.mul(0.14), 8);
@@ -96,8 +98,8 @@ export function createFlightPipeline(
   return {
     drawOffscreen,
     render: () => renderPipeline.render(),
-    resize(width: number, height: number) {
-      temporalAA?.setSize(width, height);
+    resize(width: number, height: number, dpr = 1) {
+      temporalAA?.setSize(Math.round(width * dpr), Math.round(height * dpr));
     },
   };
 }
