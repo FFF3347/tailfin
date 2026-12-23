@@ -66,7 +66,7 @@ export function LaunchScreen({ onLaunch }: LaunchScreenProps) {
           lat: coordinate.lat,
           lon: coordinate.lon,
           headingDeg: 335,
-          recommendedAltM: 6000,
+          recommendedAltM: 1500,
         },
       ]);
       return;
@@ -116,7 +116,7 @@ export function LaunchScreen({ onLaunch }: LaunchScreenProps) {
             lat,
             lon,
             headingDeg: 335,
-            recommendedAltM: 6000,
+            recommendedAltM: 1500,
           },
         ];
       });

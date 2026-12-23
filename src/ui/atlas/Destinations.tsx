@@ -35,6 +35,7 @@ import {
 import { hasFlightImage, previewRank } from '@/navigation/flight-previews';
 import { CopyFlyby } from './CopyFlyby';
 import { DestinationImage } from './DestinationImage';
+import { AtlasMap } from './AtlasMap';
 import { preferences, rememberDestination } from '@/platform/storage/preferences';
 
 const all = GLOBAL_LANDMARKS.map(landmarkToLocationResult);
@@ -91,21 +92,23 @@ function DestinationHero({
   saved,
   toggle,
   fly,
+  selectOnMap,
 }: {
   place: GlobalLocationResult;
   saved: boolean;
   toggle: () => void;
   fly: (lens?: 6 | 7) => void;
+  selectOnMap: (place: GlobalLocationResult) => void;
 }) {
   const { t, format } = useUi();
   const title = format.place(place.id, place.name);
   return (
     <section className="tf-destination-hero">
-      <DestinationImage place={place} hero />
+      <AtlasMap place={place} onSelect={selectOnMap} />
       <div className="tf-fade" />
       <div className="tf-hero-tools">
         <span className="tf-shot-type">
-          {hasFlightImage(place.id) ? t('atlas.preview') : t('atlas.satellite')}
+          {place.region === 'WGS84' ? 'CARTE MONDIALE' : 'CARTE GÉOGRAPHIQUE'}
         </span>
         <Button
           className="tf-circle tf-survey"
@@ -265,6 +268,13 @@ export function Destinations({
           fly={(lens) => {
             rememberDestination(selected);
             onFly(selected, lens);
+          }}
+          selectOnMap={(place) => {
+            setRemote([place]);
+            setQuery('');
+            setSource('all');
+            setGroup('');
+            choose(place.id);
           }}
         />
       ) : (
