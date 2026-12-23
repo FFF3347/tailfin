@@ -21,8 +21,24 @@ function insideRing(points: readonly (readonly number[])[], x: number, y: number
   return inside;
 }
 
+function isNearRing(points: readonly (readonly number[])[], x: number, y: number): boolean {
+  const toleranceSquared = 4;
+  for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+    const [ax, ay] = points[j]!;
+    const [bx, by] = points[i]!;
+    const dx = bx! - ax!;
+    const dy = by! - ay!;
+    const lengthSquared = dx * dx + dy * dy;
+    const projection = lengthSquared === 0 ? 0 : Math.max(0, Math.min(1, ((x - ax!) * dx + (y - ay!) * dy) / lengthSquared));
+    const nearestX = ax! + projection * dx;
+    const nearestY = ay! + projection * dy;
+    if ((x - nearestX) ** 2 + (y - nearestY) ** 2 <= toleranceSquared) return true;
+  }
+  return false;
+}
+
 function insidePolygon(x: number, y: number): boolean {
-  return MAP_RINGS.some((ring) => insideRing(ring, x, y));
+  return MAP_RINGS.some((ring) => insideRing(ring, x, y) || isNearRing(ring, x, y));
 }
 
 
