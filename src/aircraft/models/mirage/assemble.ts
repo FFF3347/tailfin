@@ -45,7 +45,7 @@ function controlSurface(
   const pivot = new THREE.Group();
   pivot.name = name;
   pivot.position.set(x, y, z);
-  pivot.userData['hinge'] = [0, 1, 0];
+  pivot.userData['hinge'] = name.startsWith('JetPitch') ? [1, 0, 0] : [0, 1, 0];
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(length, 0.075, width), mat);
   mesh.castShadow = true;
   pivot.add(mesh);
