@@ -13,6 +13,14 @@
 
 The [flight quality budget](../src/engine/core/flight-quality.ts) defines the screen and cloud-pass budgets for the `performance`, `balanced`, `high` and `ultra` presets. The **Low performance** preset is intended for devices with limited GPU headroom: it caps the display pixel budget at 900,000, constrains device-pixel ratio to 0.7–0.85 and reduces cloud sampling (`scale: 0.35`, 512 raw samples and 1,024 resolve samples). These are rendering-quality trade-offs; they do not change the flight model or simulation clock. **Auto** remains a separate adaptive quality choice based on measured frame times. The flight HUD’s FPS indicator subscribes to the existing [telemetry store](../src/engine/core/telemetry.ts), rather than running its own animation loop. Apple mobile devices start directly in the performance preset, allocate the renderer at a capped 0.85 DPR without MSAA, and use compact near/far cloud voxel caches (about one eighth of the desktop voxel count per cascade) to reduce startup GPU allocation and compute pressure.
 
+## Geographic launch map
+
+The launch screen uses two geographic views. [FranceLaunchMap](../src/ui/FranceLaunchMap.tsx) displays metropolitan France and Corsica using a detailed Natural Earth 1:50m coastline. The outlines are stored as compact SVG geometry in [map-geometry](../src/ui/map-geometry.ts); the source country dataset is public domain. The same longitude/latitude projection drives both the drawn outline and the selected-position marker, so the marker and map-click hit testing stay aligned. A small edge tolerance keeps coastal points selectable despite the simplified SVG outline.
+
+When the selected French territory is outside metropolitan France, [LaunchScreen](../src/ui/LaunchScreen.tsx) switches to [WorldLaunchMap](../src/ui/WorldLaunchMap.tsx). The world view uses Natural Earth 1:110m country outlines and an equirectangular longitude/latitude projection. Its marker is calculated directly from the selected destination coordinates and includes the destination name and coordinates. This is a contextual overview for overseas selections; metropolitan map clicks remain handled by the France view.
+
+The classification is based on [france-launch](../src/navigation/france-launch.ts): `isMetropolitanCoordinate` checks the detailed metropolitan polygon (including Corsica), while `isFrenchCoordinate` separately validates the supported French overseas territory bounds for coordinate and place search. The launch screen persists the selected location as before; the map switch does not change flight initialization, heading or recommended altitude.
+
 ## Choosing an extension point
 
 - **Paint only.** Add a [scheme](../src/config/liveries.catalog.ts) to the compatible [fleet entries](../src/config/fleet.catalog.ts). The first scheme is the default.

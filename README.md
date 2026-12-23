@@ -59,6 +59,8 @@ Press <kbd>Esc</kbd> to open the flight menu. On a phone, use the **Menu** short
 
 With the local server running, select a photograph to fly over **Lofoten**, **Yellowstone** or **Manhattan**.
 
+In the launch screen, the interactive map helps choose a starting point in metropolitan France. Selecting a French overseas destination switches the preview to a world map and places a marker at its geographic coordinates. The France outline includes Corsica; overseas destinations remain available through the territory presets and place search.
+
 <p align="center">
   <a href="http://localhost:5173/?flight=tf:version=1;landmark=lofoten-islands"><img src="public/assets/atlas/europe/lofoten-islands.webp" width="32%" alt="Fly the coast of Lofoten, Norway"></a>
   <a href="http://localhost:5173/?flight=tf:version=1;landmark=yellowstone-spring"><img src="public/assets/atlas/north-america/yellowstone-spring.webp" width="32%" alt="Fly over Grand Prismatic Spring, Yellowstone"></a>
