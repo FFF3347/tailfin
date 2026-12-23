@@ -1,0 +1,89 @@
+.tf-touch-flight-controls {
+  display: none;
+}
+
+@media (pointer: coarse) and (max-width: 900px) {
+  .tf-touch-flight-controls {
+    position: fixed;
+    z-index: 20;
+    inset: auto 0 max(18px, env(safe-area-inset-bottom)) 0;
+    display: flex;
+    align-items: end;
+    justify-content: space-between;
+    padding: 0 clamp(14px, 4vw, 34px);
+    pointer-events: none;
+  }
+
+  .tf-virtual-stick {
+    position: relative;
+    width: clamp(112px, 29vw, 150px);
+    aspect-ratio: 1;
+    border: 1px solid rgb(180 218 255 / 48%);
+    border-radius: 50%;
+    background: radial-gradient(circle, rgb(15 39 61 / 28%) 0 42%, rgb(6 18 31 / 55%) 72%);
+    box-shadow: inset 0 0 24px rgb(105 185 255 / 14%), 0 4px 24px rgb(0 0 0 / 24%);
+    backdrop-filter: blur(5px);
+    touch-action: none;
+    pointer-events: auto;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .tf-virtual-stick__label {
+    position: absolute;
+    top: -20px;
+    left: 50%;
+    transform: translateX(-50%);
+    color: rgb(228 241 255 / 86%);
+    font: 600 9px / 1 system-ui, sans-serif;
+    letter-spacing: 0.12em;
+    white-space: nowrap;
+    text-shadow: 0 1px 5px #06111f;
+  }
+
+  .tf-virtual-stick__axis {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    background: rgb(186 219 255 / 24%);
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+  }
+
+  .tf-virtual-stick__axis--h {
+    width: 76%;
+    height: 1px;
+  }
+  .tf-virtual-stick__axis--v {
+    width: 1px;
+    height: 76%;
+  }
+
+  .tf-virtual-stick__knob {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 32%;
+    aspect-ratio: 1;
+    border: 1px solid rgb(215 237 255 / 90%);
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #7db8e8, #17466c 70%);
+    box-shadow: 0 2px 12px rgb(0 0 0 / 48%), inset 0 1px 5px rgb(255 255 255 / 35%);
+    transform: translate(0, 0);
+    margin: -16% 0 0 -16%;
+    pointer-events: none;
+  }
+
+  .tf-hotspot {
+    top: max(10px, env(safe-area-inset-top));
+  }
+
+  .tf-hud {
+    top: max(64px, calc(env(safe-area-inset-top) + 56px));
+  }
+}
+
+@media (pointer: coarse) and (max-height: 500px) {
+  .tf-touch-flight-controls { bottom: max(8px, env(safe-area-inset-bottom)); }
+  .tf-virtual-stick { width: clamp(88px, 22vh, 118px); }
+}

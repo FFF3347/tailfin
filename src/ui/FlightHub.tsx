@@ -25,6 +25,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { QualityStatus } from '@engine/core/flight-quality';
 import type { NavigationStatusEvent, RadioStatus } from '@/contracts';
 import { Brand } from './Controls';
+import { TouchFlightControls } from './TouchFlightControls';
 import { photograph } from '@/capture/flight-album';
 import { FlightMenu, type Page } from './menu/FlightMenu';
 import type { OptionProps } from './menu/FlightOptions';
@@ -387,6 +388,7 @@ export function FlightHub(props: HubProps) {
           radio={radio}
         />
       )}
+      {!open && <TouchFlightControls />}
       {!open && note}
     </div>
   );
