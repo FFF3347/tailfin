@@ -6,15 +6,13 @@ import {
   mapPointForCoordinates,
   type LaunchLocation,
 } from '@/navigation/france-launch';
+import { FRANCE_LAND_PATH } from './map-geometry';
 import './launch-screen.css';
 
 interface FranceLaunchMapProps {
   selected: LaunchLocation | null;
   onSelect: (location: LaunchLocation) => void;
 }
-
-const MAP_PATH =
-  'M111 333 L117 316 L129 304 L129 270 L123 241 L120 212 L105 187 L82 166 L47 150 L21 137 L12 121 L26 104 L64 104 L94 112 L114 96 L117 67 L135 54 L193 17 L234 4 L252 4 L305 12 L334 29 L384 87 L396 108 L398 121 L390 158 L366 204 L340 212 L369 220 L375 229 L390 229 L381 254 L375 291 L393 312 L381 324 L346 341 L319 345 L296 345 L258 370 L223 370 L211 362 L179 353 L155 345 L135 337 Z';
 
 export function FranceLaunchMap({ selected, onSelect }: FranceLaunchMapProps) {
   const { t: translate } = useUi();
@@ -38,8 +36,8 @@ export function FranceLaunchMap({ selected, onSelect }: FranceLaunchMapProps) {
     const x = ((event.clientX - rect.left) / rect.width) * 460;
     const y = ((event.clientY - rect.top) / rect.height) * 420;
     if (!isMapPointInside(x, y)) return;
-    const lon = -5.6 + (x / 460) * 15.7;
-    const lat = 51.3 - (y / 420) * 10.1;
+    const lon = -6 + ((x - 20) / 420) * 16.1;
+    const lat = 51.5 - ((y - 12) / 396) * 10.5;
     onSelect({
       id: 'map-' + lat.toFixed(4) + '-' + lon.toFixed(4),
       name: 'Point de départ personnalisé',
@@ -81,14 +79,7 @@ export function FranceLaunchMap({ selected, onSelect }: FranceLaunchMapProps) {
           </pattern>
         </defs>
         <rect x="0" y="0" width="460" height="420" rx="18" fill="url(#tf-map-grid)" />
-        <path d={MAP_PATH} fill="url(#tf-france-fill)" stroke="#82b6c8" strokeWidth="2.5" />
-        <path d={MAP_PATH} fill="none" stroke="#d7e8eb" strokeOpacity=".22" strokeDasharray="4 7" />
-        <path
-          d="M405 333 l13 10 -3 23 -15 7 -8 -15 4 -18z"
-          fill="#284f67"
-          stroke="#82b6c8"
-          strokeWidth="2"
-        />
+        <path d={FRANCE_LAND_PATH} fill="url(#tf-france-fill)" stroke="#82b6c8" strokeWidth="2.5" />
         <text x="225" y="204" textAnchor="middle" fill="#eaf4f5" fontSize="19" letterSpacing="4">
           {t('launch.franceLabel', { defaultValue: 'FRANCE' })}
         </text>

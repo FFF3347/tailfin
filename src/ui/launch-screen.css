@@ -373,3 +373,20 @@
     gap: 7px;
   }
 }
+
+/* World view used for French overseas destinations. */
+.tf-launch-world-map-wrap {
+  width: min(100%, 560px);
+  margin: 12px auto 0;
+  overflow: hidden;
+  border: 1px solid rgba(126, 171, 190, 0.22);
+  border-radius: 14px;
+  background: linear-gradient(145deg, #173b52, #081b2b);
+  box-shadow: inset 0 0 35px rgba(0, 0, 0, 0.18);
+}
+.tf-launch-world-map {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 360px;
+}
