@@ -82,11 +82,14 @@
   .tf-hud {
     z-index: 13;
     bottom: max(176px, calc(env(safe-area-inset-bottom) + 158px));
-    width: max-content;
+    width: calc(100vw - 16px);
     max-width: calc(100vw - 16px);
-    gap: clamp(6px, 2vw, 12px);
+    box-sizing: border-box;
+    justify-content: space-between;
+    gap: clamp(4px, 1.2vw, 10px);
     padding: 7px 8px;
     border-radius: 9px;
+    background: rgba(5, 14, 24, 0.75);
   }
 
   .tf-hud .tf-hud-location {
