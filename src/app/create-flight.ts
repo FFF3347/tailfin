@@ -426,7 +426,7 @@ export async function createFlight(
   // RenderPipeline can fail silently (black output without throwing), which bypasses
   // the exception-based fallback below while leaving the HUD and audio operational.
   // Re-enable optional GPU passes only after the base scene is visibly rendering.
-  let cityLightingEnabled = false;
+  let cityLightingEnabled = true;
   let cloudPassEnabled = false;
   let postPipelineEnabled = false;
   // A transient direct-render exception must not permanently disable the only
