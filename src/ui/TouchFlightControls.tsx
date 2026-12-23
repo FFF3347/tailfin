@@ -22,7 +22,11 @@ function VirtualStick({ kind, label }: { kind: StickKind; label: string }) {
   const release = (event: React.PointerEvent<HTMLDivElement>) => {
     if (pointer.current !== event.pointerId) return;
     pointer.current = null;
-    try { event.currentTarget.releasePointerCapture(event.pointerId); } catch { /* capture may already be released */ }
+    try {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    } catch {
+      // Capture may already be released.
+    }
     if (kind === 'flight') setTouchFlightAxes({ rollAxis: 0, pitchAxis: 0 });
     else setTouchFlightAxes({ rudderAxis: 0, throttleAxis: 0 });
     const knob = event.currentTarget.querySelector<HTMLElement>('.tf-virtual-stick__knob');
@@ -39,7 +43,9 @@ function VirtualStick({ kind, label }: { kind: StickKind; label: string }) {
         event.currentTarget.setPointerCapture(event.pointerId);
         update(event);
       }}
-      onPointerMove={(event) => { if (pointer.current === event.pointerId) update(event); }}
+      onPointerMove={(event) => {
+        if (pointer.current === event.pointerId) update(event);
+      }}
       onPointerUp={release}
       onPointerCancel={release}
       onLostPointerCapture={release}
