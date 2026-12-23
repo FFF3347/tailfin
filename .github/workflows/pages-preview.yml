@@ -2,7 +2,6 @@ name: GAME-DOCK public preview
 on:
   push:
     branches: [main]
-  pull_request:
   workflow_dispatch:
 permissions:
   contents: read
@@ -38,7 +37,6 @@ jobs:
         with:
           path: dist
   deploy:
-    if: github.event_name != 'pull_request'
     needs: build
     runs-on: ubuntu-24.04
     environment:
