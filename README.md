@@ -6,12 +6,17 @@
   </picture>
 </h1>
 
+> 🇫🇷 **Fork personnel de Tailfin — une base open source enrichie et adaptée par FFF3347.** Le simulateur original a été créé par [Felix Yang](https://github.com/felixpy). Ce dépôt conserve son attribution et sa licence MIT ; il présente également les évolutions et ajouts propres à cette version.
+>
+> **À propos de cette édition :** sélecteur de départ centré sur la France et ses territoires, améliorations de commandes et d’ergonomie, prise en charge enrichie des manettes, ajout du Mirage 2000 et de son affichage Mach, ainsi qu’un cache persistant des ressources statiques. Cette liste décrit les personnalisations apportées à ce Fork, sans revendiquer la paternité du socle original.
+>
+> 🔗 [Projet original](https://github.com/felixpy/tailfin) · [Version personnalisée en ligne](https://fff3347.github.io/tailfin/) · [Détail des différences](FORK.md)
+
 <p align="center">
-  <a href="https://github.com/felixpy/tailfin/actions/workflows/ci.yml"><img alt="CI" height="20" src="https://img.shields.io/github/actions/workflow/status/felixpy/tailfin/ci.yml?branch=main&label=CI&logo=githubactions&logoColor=white"></a>
+  <a href="https://github.com/FFF3347/tailfin/actions"><img alt="Actions" height="20" src="https://img.shields.io/github/actions/workflow/status/FFF3347/tailfin/ci.yml?branch=main&label=CI&logo=githubactions&logoColor=white"></a>
   <a href="docs/architecture.md"><img alt="WebGPU · Three.js" src="https://img.shields.io/badge/WebGPU-Three.js-267494?logo=threedotjs" height="20"></a>
   <a href="tsconfig.json"><img alt="TypeScript · strict" src="https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=white" height="20"></a>
-  <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/github/license/felixpy/tailfin?label=License&color=536a7c" height="20"></a>
-  <a href="https://github.com/felixpy/tailfin/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/felixpy/tailfin?style=flat&label=Stars&logo=github&color=c08532" height="20"></a>
+  <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/github/license/FFF3347/tailfin?label=License&color=536a7c" height="20"></a>
 </p>
 
 <p align="center">
@@ -31,7 +36,7 @@ Tailfin is built for sightseeing and aerial photography, with assisted controls 
 Paste this into Codex, Claude Code, or another AI coding agent.
 
 ```text
-Install any missing prerequisites for https://github.com/felixpy/tailfin, run it locally and open the game in Chrome.
+Install any missing prerequisites for https://github.com/FFF3347/tailfin, run this personalized Tailfin fork locally and open it in Chrome.
 ```
 
 ### Manual setup
@@ -41,7 +46,7 @@ You'll need [Git](https://git-scm.com/install/), [Node.js](https://nodejs.org/en
 Run these commands in Command Prompt on Windows or in a terminal on macOS or Linux.
 
 ```sh
-git clone https://github.com/felixpy/tailfin.git
+git clone https://github.com/FFF3347/tailfin.git
 cd tailfin
 pnpm install
 pnpm dev
@@ -126,7 +131,7 @@ Please follow the [code of conduct](CODE_OF_CONDUCT.md) and [report security iss
 
 ## Contributors
 
-Thank you to everyone who builds, tests and translates Tailfin.
+Thank you to everyone who builds, tests and translates Tailfin, including the original project contributors and the people improving this fork. See [the original Tailfin project](https://github.com/felixpy/tailfin) for its upstream contributor history.
 
 [![View Tailfin contributors on GitHub](https://raw.githubusercontent.com/felixpy/tailfin/refs/heads/codex/contributors/contributors.svg)](https://github.com/felixpy/tailfin/graphs/contributors)
 
@@ -141,7 +146,11 @@ Thank you to everyone who builds, tests and translates Tailfin.
 
 ## Credits and license
 
-Created by [Felix Yang](https://github.com/felixpy) · [𝕏 @gofelixpy](https://x.com/gofelixpy) · [MIT license](LICENSE) · [Changelog](CHANGELOG.md)
+**Original project:** [Tailfin by Felix Yang](https://github.com/felixpy/tailfin) · [𝕏 @gofelixpy](https://x.com/gofelixpy).
+
+**Fork and personal additions:** maintained by [FFF3347](https://github.com/FFF3347). This repository is an unofficial community/personal fork. It is not affiliated with, endorsed by, or maintained by the original author. Original copyright notices, the [MIT license](LICENSE), and third-party credits remain applicable. See [FORK.md](FORK.md) for the scope of the changes and attribution details.
+
+[Changelog](CHANGELOG.md)
 
 Map data from OpenFreeMap, © OpenMapTiles and [©&nbsp;OpenStreetMap&nbsp;contributors](https://www.openstreetmap.org/copyright). Imagery © Esri and its providers, EOX. Terrain Tiles on AWS. Night lights from NASA GIBS. See [data and audio credits](docs/third-party.md).
 
