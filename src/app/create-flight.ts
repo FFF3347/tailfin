@@ -52,6 +52,15 @@ export async function createFlight(
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.0;
   const appleMobileRenderPath = isAppleMobileDevice();
+  // Explicit visual QA mode: opt-in via ?cloud-test=1; normal flights keep their
+  // saved weather and the lightweight direct-render path.
+  const cloudVisualTest = new URLSearchParams(window.location.search).get('cloud-test') === '1';
+  if (cloudVisualTest) {
+    params.weather = 'overcast-rain';
+    params.cloudCoverage = 1;
+    callbacks?.onParamsSync?.({ weather: params.weather, cloudCoverage: params.cloudCoverage });
+    console.info('[Tailfin QA] Cloud visual test enabled: overcast weather, full cloud coverage.');
+  }
 
   let aircraftLoadRatio = 0;
   let terrainReady = false;
@@ -217,7 +226,7 @@ export async function createFlight(
   );
 
   const renderPipeline = createFlightPipeline(ctx, atmosphere, {
-    temporalEffects: !appleMobileRenderPath,
+    temporalEffects: !appleMobileRenderPath && !cloudVisualTest,
   });
   const quality = createFlightQuality((status, budget) => {
     terrain.setCityBudget(
@@ -427,8 +436,8 @@ export async function createFlight(
   // the exception-based fallback below while leaving the HUD and audio operational.
   // Re-enable optional GPU passes only after the base scene is visibly rendering.
   let cityLightingEnabled = true;
-  let cloudPassEnabled = false;
-  let postPipelineEnabled = false;
+  let cloudPassEnabled = cloudVisualTest;
+  let postPipelineEnabled = cloudVisualTest;
   // A transient direct-render exception must not permanently disable the only
   // remaining render path. Retry on the next frame and report recovery once.
   let directRenderFailures = 0;
