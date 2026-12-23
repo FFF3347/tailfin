@@ -427,7 +427,7 @@ export async function createFlight(
   // the exception-based fallback below while leaving the HUD and audio operational.
   // Re-enable optional GPU passes only after the base scene is visibly rendering.
   let cityLightingEnabled = true;
-  let cloudPassEnabled = false;
+  let cloudPassEnabled = true;
   let postPipelineEnabled = false;
   // A transient direct-render exception must not permanently disable the only
   // remaining render path. Retry on the next frame and report recovery once.
