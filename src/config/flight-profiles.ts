@@ -168,3 +168,48 @@ export const TRANSPORT_CRUISE = {
   longitudinal: { ...HEAVY_CRUISE.longitudinal, rate: 10.5, acceleration: 29, noseUp: 18 },
   lateral: { ...HEAVY_CRUISE.lateral, bank: 31, rate: 13.5, acceleration: 38 },
 } as const satisfies FlightProfile;
+
+
+/** Mirage 2000: high-thrust delta-wing fighter with a supersonic cruise envelope. */
+export const SUPERSONIC_CRUISE = {
+  ...HEAVY_CRUISE,
+  minimumKt: 245,
+  cruiseKt: 980,
+  maximumKt: 1_250,
+  fullFlaps: { minimumKt: 170, cruiseKt: 230, maximumKt: 285 },
+  speedResponse: 0.24,
+  turbulence: 0.28,
+  throttle: { idle: 0.24, range: 0.76, trim: 0.94, reference: 'flap-limited' },
+  rpm: {
+    initial: 9_000,
+    base: 4_800,
+    throttleGain: 4_100,
+    climbGain: 0,
+    speedGain: 0,
+    minimum: 4_800,
+    maximum: 10_000,
+  },
+  pitch: { curve: 'path', trimRad: 0.018 },
+  longitudinal: {
+    ...HEAVY_CRUISE.longitudinal,
+    noseUp: 28,
+    noseDown: 32,
+    rate: 17,
+    acceleration: 48,
+    ramp: 0.52,
+    gain: 3.1,
+    lag: 0.065,
+    autopilot: 7,
+  },
+  lateral: {
+    ...HEAVY_CRUISE.lateral,
+    bank: 55,
+    rate: 22,
+    acceleration: 68,
+    ramp: 0.5,
+    gain: 3.1,
+    lag: 0.065,
+    pedal: 2.4,
+    autopilot: 6,
+  },
+} as const satisfies FlightProfile;
