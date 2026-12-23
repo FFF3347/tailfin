@@ -187,6 +187,7 @@ export function parseCoordinates(input: string): ParsedCoordinate | null {
   return finalizeCoordinate(first.value, second.value);
 }
 
+
 export function landmarkToLocationResult(landmark: GlobalLandmark): GlobalLocationResult {
   return {
     id: landmark.id,
