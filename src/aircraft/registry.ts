@@ -21,6 +21,10 @@ interface AircraftModule<Id extends AircraftId> {
 
 /** Keep assembly, avionics and texture code out of the startup bundle. */
 export const AIRCRAFT_MODULES: { readonly [Id in AircraftId]: AircraftModule<Id> } = {
+  'mirage-2000': {
+    load: () => import('./models/mirage/assemble'),
+    bindControls: (root) => bindJetControls(root, () => undefined),
+  },
   'c-17': {
     load: () => import('./models/c17/assemble'),
     bindControls: bindTransportControls,
