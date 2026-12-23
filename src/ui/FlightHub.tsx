@@ -170,6 +170,7 @@ function Instruments({ params, telemetry: f }: OptionProps) {
       <span className="tf-pill">
         {f.msaActive ? t('hud.terrain') : params.autopilot ? 'AP' : t('flight.manual')}
       </span>
+      {/* Fork addition: show live Mach number and the subsonic/supersonic state on the Mirage 2000. */}
       {params.aircraft === 'mirage-2000' && (() => {
         const speedOfSoundKt = Math.sqrt(1.4 * 287.05 * Math.max(180, f.oatC + 273.15)) * 1.943844;
         const mach = f.tasKt / speedOfSoundKt;
@@ -246,6 +247,7 @@ export function FlightHub(props: HubProps) {
   }, [handle, notify, params]);
   const open = chrome?.controlsOpen ?? false;
   const openRef = useRef(open);
+  // Fork addition: poll the gamepad START button so it opens the same menu as the keyboard shortcut.
   const gamepadStartPressed = useRef(false);
   openRef.current = open;
   useEffect(() => {

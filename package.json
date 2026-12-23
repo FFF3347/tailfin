@@ -6,12 +6,12 @@
   "packageManager": "pnpm@12.21.0",
   "license": "MIT",
   "author": "Felix Yang <https://github.com/felixpy>",
-  "homepage": "https://github.com/felixpy/tailfin",
+  "homepage": "https://fff3347.github.io/tailfin/",
   "repository": {
     "type": "git",
-    "url": "https://github.com/felixpy/tailfin.git"
+    "url": "https://github.com/FFF3347/tailfin.git"
   },
-  "description": "A WebGPU flight simulator for the browser. Explore Earth, change the weather, and share your favorite flights.",
+  "description": "Personalized Tailfin fork by FFF3347 — a WebGPU world flight simulator with custom aircraft, controls and enhancements.",
   "engines": {
     "node": ">=22"
   },

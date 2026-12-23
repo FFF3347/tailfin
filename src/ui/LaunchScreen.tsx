@@ -325,6 +325,11 @@ export function LaunchScreen({ onLaunch }: LaunchScreenProps) {
               defaultValue: 'Recherche géographique © OpenStreetMap contributors',
             })}
           </span>
+          <span className="tf-launch-fork-credit">
+            {t('launch.forkCredit', {
+              defaultValue: 'Fork personnalisé par FFF3347 · Projet original : Felix Yang',
+            })}
+          </span>
         </footer>
       </div>
     </main>

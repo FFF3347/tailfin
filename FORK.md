@@ -1,0 +1,36 @@
+# Tailfin — fork personnel de FFF3347
+
+Ce dépôt est un **Fork non officiel** du simulateur open source [Tailfin](https://github.com/felixpy/tailfin), créé par [Felix Yang](https://github.com/felixpy).
+
+- Dépôt d'origine : https://github.com/felixpy/tailfin
+- Fork personnalisé : https://github.com/FFF3347/tailfin
+- Démo : https://fff3347.github.io/tailfin/
+- Licence du projet source : MIT (voir [LICENSE](LICENSE))
+
+## Intention
+
+Conserver le moteur et les apports du projet original, tout en développant une variante personnelle avec ses propres choix d'ergonomie, d'appareils, de commandes et de distribution. Ce Fork n'est ni une réécriture complète ni une publication officielle de l'auteur initial.
+
+## Personnalisations identifiées dans cette version
+
+- Expérience de lancement adaptée à la France : sélection cartographique, recherche de lieux et prise en compte des territoires ultramarins.
+- Améliorations de navigation dans les menus et des commandes à la manette, dont le bouton START des manettes Xbox pour ouvrir le menu commun.
+- Ajout/intégration du Mirage 2000 et d'un indicateur Mach avec distinction subsonique/supersonique.
+- Mise en place d'un cache persistant des ressources statiques pour améliorer les chargements répétés.
+- Préparation d'une distribution autonome sur GitHub Pages et d'une intégration dans GAME-DOCK.
+
+Cette liste évoluera avec les changements effectivement fusionnés dans le Fork. Les fonctions et composants hérités du projet d'origine restent attribués à leurs auteurs respectifs.
+
+## Attribution et réutilisation
+
+Le code original reste soumis à la licence MIT et aux mentions de copyright conservées dans le dépôt. Les bibliothèques, données cartographiques, sons, images et autres ressources tierces conservent leurs licences et conditions propres : voir [docs/third-party.md](docs/third-party.md).
+
+Le nom Tailfin et le travail de Felix Yang sont cités pour identifier le projet d'origine. Ce Fork n'implique aucune affiliation, approbation ou validation par l'auteur original.
+
+## Principes de maintenance
+
+- Préserver les crédits, licences et avis de copyright existants.
+- Identifier clairement les ajouts spécifiques à ce Fork dans les commits et la documentation.
+- Éviter de réécrire les commentaires techniques hérités lorsqu'ils décrivent correctement le comportement du code source.
+- Mettre à jour les commentaires lorsqu'une modification change réellement le fonctionnement décrit.
+- Ne pas présenter une fonctionnalité comme personnalisée tant que son ajout n'est pas vérifié dans l'historique du dépôt.
