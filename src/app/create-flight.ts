@@ -532,8 +532,8 @@ export async function createFlight(
       render();
       shutter.present(atmosphere.getLightningFlashIntensity());
     },
-    resize: (width, height) => {
-      renderPipeline.resize(width, height);
+    resize: (width, height, dpr) => {
+      renderPipeline.resize(width, height, dpr);
       atmosphere.resetTemporalHistory?.();
       stepSimulation(0, state.lastElapsed);
     },
