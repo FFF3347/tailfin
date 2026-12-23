@@ -25,16 +25,6 @@ function insidePolygon(x: number, y: number): boolean {
   return MAP_RINGS.some((ring) => insideRing(ring, x, y));
 }
 
-function insidePolygon(x: number, y: number): boolean {
-  let inside = false;
-  for (let i = 0, j = MAP_POINTS.length - 1; i < MAP_POINTS.length; j = i++) {
-    const [xi, yi] = MAP_POINTS[i]!;
-    const [xj, yj] = MAP_POINTS[j]!;
-    const crosses = yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi;
-    if (crosses) inside = !inside;
-  }
-  return inside;
-}
 
 export const QUICK_PLACES: readonly LaunchLocation[] = [
   {
