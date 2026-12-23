@@ -170,6 +170,15 @@ function Instruments({ params, telemetry: f }: OptionProps) {
       <span className="tf-pill">
         {f.msaActive ? t('hud.terrain') : params.autopilot ? 'AP' : t('flight.manual')}
       </span>
+      {params.aircraft === 'mirage-2000' && (() => {
+        const speedOfSoundKt = Math.sqrt(1.4 * 287.05 * Math.max(180, f.oatC + 273.15)) * 1.943844;
+        const mach = f.tasKt / speedOfSoundKt;
+        return (
+          <span className="tf-pill tf-mach" aria-live="polite">
+            M {mach.toFixed(2)} · {mach >= 1 ? 'SUPERSONIQUE' : 'SUBSONIQUE'}
+          </span>
+        );
+      })()}
     </aside>
   );
 }
