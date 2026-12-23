@@ -217,7 +217,7 @@ export async function createFlight(
   );
 
   const renderPipeline = createFlightPipeline(ctx, atmosphere, {
-    temporalEffects: !appleMobileRenderPath,
+    temporalEffects: false,
   });
   const quality = createFlightQuality((status, budget) => {
     terrain.setCityBudget(
@@ -427,8 +427,10 @@ export async function createFlight(
   // the exception-based fallback below while leaving the HUD and audio operational.
   // Re-enable optional GPU passes only after the base scene is visibly rendering.
   let cityLightingEnabled = true;
-  let cloudPassEnabled = false;
-  let postPipelineEnabled = false;
+  // Restore volumetric clouds and their compositing first, while keeping temporal
+  // AA/motion blur disabled until the simpler post pipeline is visually validated.
+  let cloudPassEnabled = true;
+  let postPipelineEnabled = true;
   // A transient direct-render exception must not permanently disable the only
   // remaining render path. Retry on the next frame and report recovery once.
   let directRenderFailures = 0;
