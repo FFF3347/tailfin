@@ -61,26 +61,34 @@ export function readManualFlightAxes(
   return {
     level: keysDown.has(keys.level),
     rollAxis: clamp(
-      held(keysDown, keys.right) - held(keysDown, keys.left) + (gamepad?.rollAxis ?? 0) + touchAxes.rollAxis,
+      held(keysDown, keys.right) -
+        held(keysDown, keys.left) +
+        (gamepad?.rollAxis ?? 0) +
+        touchAxes.rollAxis,
       -1,
       1,
     ),
     pitchAxis: clamp(
-      held(keysDown, keys.up) - held(keysDown, keys.down) + (gamepad?.pitchAxis ?? 0) + touchAxes.pitchAxis,
+      held(keysDown, keys.up) -
+        held(keysDown, keys.down) +
+        (gamepad?.pitchAxis ?? 0) +
+        touchAxes.pitchAxis,
       -1,
       1,
     ),
     throttleAxis: clamp(
       Number(keysDown.has(keys.increase)) -
         Number(keysDown.has(keys.decrease)) +
-        (gamepad?.throttleAxis ?? 0) + touchAxes.throttleAxis,
+        (gamepad?.throttleAxis ?? 0) +
+        touchAxes.throttleAxis,
       -1,
       1,
     ),
     rudderAxis: clamp(
       Number(keysDown.has(keys.yawRight)) -
         Number(keysDown.has(keys.yawLeft)) +
-        (gamepad?.rudderAxis ?? 0) + touchAxes.rudderAxis,
+        (gamepad?.rudderAxis ?? 0) +
+        touchAxes.rudderAxis,
       -1,
       1,
     ),
