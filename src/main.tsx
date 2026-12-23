@@ -1,11 +1,10 @@
-import { StrictMode, lazy, Suspense } from 'react';
+import { StrictMode, lazy, Suspense, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from '@/app/App';
 import { LoadingFlight } from '@/ui/FlightHub';
 import { createLanguageSession } from '@/i18n/session';
 import { LanguageProvider } from '@/i18n/LanguageProvider';
 import { preferences } from '@/platform/storage/preferences';
-import { useState } from 'react';
 import { LaunchScreen } from '@/ui/LaunchScreen';
 import type { LaunchLocation } from '@/navigation/france-launch';
 import '@/app/base.css';
