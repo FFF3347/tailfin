@@ -174,14 +174,14 @@ export const TRANSPORT_CRUISE = {
 export const SUPERSONIC_CRUISE = {
   ...HEAVY_CRUISE,
   minimumKt: 245,
-  cruiseKt: 980,
+  cruiseKt: 520,
   maximumKt: 1_250,
   fullFlaps: { minimumKt: 170, cruiseKt: 230, maximumKt: 285 },
-  speedResponse: 0.24,
+  speedResponse: 0.34,
   turbulence: 0.28,
-  throttle: { idle: 0.24, range: 0.76, trim: 0.94, reference: 'flap-limited' },
+  throttle: { idle: 0.24, range: 0.76, trim: 0.5, reference: 'flap-limited' },
   rpm: {
-    initial: 9_000,
+    initial: 6_800,
     base: 4_800,
     throttleGain: 4_100,
     climbGain: 0,
