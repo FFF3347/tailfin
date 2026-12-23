@@ -168,11 +168,15 @@ export function LaunchScreen({ onLaunch }: LaunchScreenProps) {
               <div>
                 <span>{t('launch.mapSection', { defaultValue: '01 / CARTE' })}</span>
                 <strong>
-                  {selectedIsOverseas ? 'Carte du monde' : t('launch.metropolitanFrance', { defaultValue: 'France métropolitaine' })}
+                  {selectedIsOverseas
+                    ? 'Carte du monde'
+                    : t('launch.metropolitanFrance', { defaultValue: 'France métropolitaine' })}
                 </strong>
               </div>
               <small>
-                {selectedIsOverseas ? 'Position réelle de la destination' : t('launch.mapHint', { defaultValue: 'Cliquer sur la carte pour choisir' })}
+                {selectedIsOverseas
+                  ? 'Position réelle de la destination'
+                  : t('launch.mapHint', { defaultValue: 'Cliquer sur la carte pour choisir' })}
               </small>
             </div>
 
@@ -183,9 +187,15 @@ export function LaunchScreen({ onLaunch }: LaunchScreenProps) {
             )}
 
             <div className="tf-launch-map-foot">
-              <span>{selectedIsOverseas ? '◉ Repère GPS exact' : t('launch.freeSelection', { defaultValue: '◉ Sélection libre' })}</span>
               <span>
-                {selectedIsOverseas ? 'Vue mondiale · projection géographique' : t('launch.overseasHint', { defaultValue: 'Corse et outre-mer ci-dessous' })}
+                {selectedIsOverseas
+                  ? '◉ Repère GPS exact'
+                  : t('launch.freeSelection', { defaultValue: '◉ Sélection libre' })}
+              </span>
+              <span>
+                {selectedIsOverseas
+                  ? 'Vue mondiale · projection géographique'
+                  : t('launch.overseasHint', { defaultValue: 'Corse et outre-mer ci-dessous' })}
               </span>
             </div>
 

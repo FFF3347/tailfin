@@ -14,7 +14,11 @@ export function WorldLaunchMap({ selected }: WorldLaunchMapProps) {
   const anchor = x > 560 ? 'end' : 'start';
 
   return (
-    <div className="tf-launch-world-map-wrap" role="img" aria-label={`Carte du monde, repère sur ${selected.name} à ${selected.lat.toFixed(3)}, ${selected.lon.toFixed(3)}.`}>
+    <div
+      className="tf-launch-world-map-wrap"
+      role="img"
+      aria-label={`Carte du monde, repère sur ${selected.name} à ${selected.lat.toFixed(3)}, ${selected.lon.toFixed(3)}.`}
+    >
       <svg className="tf-launch-world-map" viewBox="0 0 720 360" aria-hidden="true" focusable="false">
         <defs>
           <linearGradient id="tf-world-ocean" x1="0" x2="1" y1="0" y2="1">

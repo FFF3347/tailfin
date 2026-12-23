@@ -14,7 +14,6 @@ interface FranceLaunchMapProps {
   onSelect: (location: LaunchLocation) => void;
 }
 
-
 export function FranceLaunchMap({ selected, onSelect }: FranceLaunchMapProps) {
   const { t: translate } = useUi();
   const t = translate as unknown as (key: string, options?: { defaultValue: string }) => string;
