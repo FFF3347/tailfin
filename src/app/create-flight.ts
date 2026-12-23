@@ -422,9 +422,13 @@ export async function createFlight(
   // iOS Safari can freeze the presented WebGPU image while JavaScript and the
   // HUD continue running. Start Apple mobile devices on the simplest render path:
   // avoid the extra city-lighting, volumetric-cloud and post-processing GPU passes.
-  let cityLightingEnabled = !appleMobileRenderPath;
-  let cloudPassEnabled = !appleMobileRenderPath;
-  let postPipelineEnabled = !appleMobileRenderPath;
+  // Start with the direct scene renderer on every platform. The post-processing
+  // RenderPipeline can fail silently (black output without throwing), which bypasses
+  // the exception-based fallback below while leaving the HUD and audio operational.
+  // Re-enable optional GPU passes only after the base scene is visibly rendering.
+  let cityLightingEnabled = false;
+  let cloudPassEnabled = false;
+  let postPipelineEnabled = false;
   // A transient direct-render exception must not permanently disable the only
   // remaining render path. Retry on the next frame and report recovery once.
   let directRenderFailures = 0;
