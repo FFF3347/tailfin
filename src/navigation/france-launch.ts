@@ -8,52 +8,22 @@ export interface LaunchLocation {
   readonly recommendedAltM: number;
 }
 
-const MAP_POINTS = [
-  [111, 333],
-  [117, 316],
-  [129, 304],
-  [129, 270],
-  [123, 241],
-  [120, 212],
-  [105, 187],
-  [82, 166],
-  [47, 150],
-  [21, 137],
-  [12, 121],
-  [26, 104],
-  [64, 104],
-  [94, 112],
-  [114, 96],
-  [117, 67],
-  [135, 54],
-  [193, 17],
-  [234, 4],
-  [252, 4],
-  [305, 12],
-  [334, 29],
-  [384, 87],
-  [396, 108],
-  [398, 121],
-  [390, 158],
-  [366, 204],
-  [340, 212],
-  [369, 220],
-  [375, 229],
-  [390, 229],
-  [381, 254],
-  [375, 291],
-  [393, 312],
-  [381, 324],
-  [346, 341],
-  [319, 345],
-  [296, 345],
-  [258, 370],
-  [223, 370],
-  [211, 362],
-  [179, 353],
-  [155, 345],
-  [135, 337],
-] as const;
+const MAP_RINGS = [[[337.9,88.8],[350.2,98.7],[387.8,105.6],[374.6,131.4],[371.3,158.3],[364.1,164.8],[352.3,161.3],[353.1,170.9],[334,192.1],[333.6,209.1],[346.1,203.2],[355.1,219.8],[354,230.4],[361.7,244.6],[352.6,256.1],[359.3,285.2],[373.5,290],[370.5,306.4],[346.8,327.7],[295.4,317.5],[257.4,329.7],[254.4,352.4],[224.2,357.3],[194.8,340.3],[185.3,348.4],[137.3,331.3],[126.9,316.6],[140.4,294],[145.4,218.9],[118.5,179.3],[99.2,160.2],[59.4,145.7],[56.7,118.2],[90.5,110],[134.4,119.7],[126.1,77],[150.7,93.2],[211.4,63.8],[219.3,32.9],[242.1,25.3],[245.9,38.5],[258,39.1],[288.3,72.1],[301.7,69.1],[330.4,89.6],[337.9,88.8]],[[404.7,346.6],[421.5,332.2],[425.9,364.5],[417.3,393.7],[405.5,386],[399.4,360.6],[404.7,346.6]]] as const;
+
+function insideRing(points: readonly (readonly number[])[], x: number, y: number): boolean {
+  let inside = false;
+  for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+    const [xi, yi] = points[i]!;
+    const [xj, yj] = points[j]!;
+    const crosses = yi! > y !== yj! > y && x < ((xj! - xi!) * (y - yi!)) / (yj! - yi!) + xi!;
+    if (crosses) inside = !inside;
+  }
+  return inside;
+}
+
+function insidePolygon(x: number, y: number): boolean {
+  return MAP_RINGS.some((ring) => insideRing(ring, x, y));
+}
 
 function insidePolygon(x: number, y: number): boolean {
   let inside = false;
@@ -221,7 +191,13 @@ export function isMapPointInside(x: number, y: number): boolean {
 }
 
 export function mapPointForCoordinates(lat: number, lon: number) {
-  return { x: ((lon + 5.6) / 15.7) * 460, y: ((51.3 - lat) / 10.1) * 420 };
+  return { x: 20 + ((lon + 6) / 16.1) * 420, y: 12 + ((51.5 - lat) / 10.5) * 396 };
+}
+
+export function isMetropolitanCoordinate(lat: number, lon: number): boolean {
+  if (lat < 41.0 || lat > 51.5 || lon < -6 || lon > 10.1) return false;
+  const point = mapPointForCoordinates(lat, lon);
+  return insidePolygon(point.x, point.y);
 }
 
 export function isFrenchCoordinate(lat: number, lon: number): boolean {
@@ -241,11 +217,5 @@ export function isFrenchCoordinate(lat: number, lon: number): boolean {
   const inBox = boxes.some(
     ([south, north, west, east]) => lat >= south! && lat <= north! && lon >= west! && lon <= east!,
   );
-  const mainland = lat >= 41.2 && lat <= 51.3 && lon >= -5.6 && lon <= 10.1;
-  const corsica = lat >= 41.2 && lat <= 43.1 && lon >= 8.4 && lon <= 9.7;
-  if (mainland && !corsica) {
-    const point = mapPointForCoordinates(lat, lon);
-    return insidePolygon(point.x, point.y);
-  }
-  return corsica || inBox;
+  return isMetropolitanCoordinate(lat, lon) || inBox;
 }

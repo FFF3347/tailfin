@@ -4,12 +4,14 @@ import { Input } from '@ui-sdk/react/input';
 import { parseCoordinates } from '@/navigation';
 import {
   isFrenchCoordinate,
+  isMetropolitanCoordinate,
   QUICK_PLACES,
   TERRITORIES,
   type LaunchLocation,
 } from '@/navigation/france-launch';
 import { useUi } from '@/i18n/LanguageProvider';
 import { FranceLaunchMap } from './FranceLaunchMap';
+import { WorldLaunchMap } from './WorldLaunchMap';
 import { preferences } from '@/platform/storage/preferences';
 import './launch-screen.css';
 
@@ -42,6 +44,7 @@ export function LaunchScreen({ onLaunch }: LaunchScreenProps) {
   const [results, setResults] = useState<LaunchLocation[]>([]);
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState('');
+  const selectedIsOverseas = selected !== null && !isMetropolitanCoordinate(selected.lat, selected.lon);
 
   async function searchPlaces() {
     const term = query.trim();
@@ -165,20 +168,24 @@ export function LaunchScreen({ onLaunch }: LaunchScreenProps) {
               <div>
                 <span>{t('launch.mapSection', { defaultValue: '01 / CARTE' })}</span>
                 <strong>
-                  {t('launch.metropolitanFrance', { defaultValue: 'France métropolitaine' })}
+                  {selectedIsOverseas ? 'Carte du monde' : t('launch.metropolitanFrance', { defaultValue: 'France métropolitaine' })}
                 </strong>
               </div>
               <small>
-                {t('launch.mapHint', { defaultValue: 'Cliquer sur la carte pour choisir' })}
+                {selectedIsOverseas ? 'Position réelle de la destination' : t('launch.mapHint', { defaultValue: 'Cliquer sur la carte pour choisir' })}
               </small>
             </div>
 
-            <FranceLaunchMap selected={selected} onSelect={setSelected} />
+            {selectedIsOverseas && selected ? (
+              <WorldLaunchMap selected={selected} />
+            ) : (
+              <FranceLaunchMap selected={selected} onSelect={setSelected} />
+            )}
 
             <div className="tf-launch-map-foot">
-              <span>{t('launch.freeSelection', { defaultValue: '◉ Sélection libre' })}</span>
+              <span>{selectedIsOverseas ? '◉ Repère GPS exact' : t('launch.freeSelection', { defaultValue: '◉ Sélection libre' })}</span>
               <span>
-                {t('launch.overseasHint', { defaultValue: 'Corse et outre-mer ci-dessous' })}
+                {selectedIsOverseas ? 'Vue mondiale · projection géographique' : t('launch.overseasHint', { defaultValue: 'Corse et outre-mer ci-dessous' })}
               </span>
             </div>
 
