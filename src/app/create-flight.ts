@@ -51,6 +51,7 @@ export async function createFlight(
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.0;
+  const appleMobileRenderPath = isAppleMobileDevice();
 
   let aircraftLoadRatio = 0;
   let terrainReady = false;
@@ -215,7 +216,9 @@ export async function createFlight(
     ),
   );
 
-  const renderPipeline = createFlightPipeline(ctx, atmosphere);
+  const renderPipeline = createFlightPipeline(ctx, atmosphere, {
+    temporalEffects: !appleMobileRenderPath,
+  });
   const quality = createFlightQuality((status, budget) => {
     terrain.setCityBudget(
       status.level === 'performance' ? 0 : status.level === 'balanced' ? 7 : 13,
@@ -419,7 +422,6 @@ export async function createFlight(
   // iOS Safari can freeze the presented WebGPU image while JavaScript and the
   // HUD continue running. Start Apple mobile devices on the simplest render path:
   // avoid the extra city-lighting, volumetric-cloud and post-processing GPU passes.
-  const appleMobileRenderPath = isAppleMobileDevice();
   let cityLightingEnabled = !appleMobileRenderPath;
   let cloudPassEnabled = !appleMobileRenderPath;
   let postPipelineEnabled = !appleMobileRenderPath;
@@ -530,7 +532,8 @@ export async function createFlight(
       render();
       shutter.present(atmosphere.getLightningFlashIntensity());
     },
-    resize: () => {
+    resize: (width, height, dpr) => {
+      renderPipeline.resize(width, height, dpr);
       atmosphere.resetTemporalHistory?.();
       stepSimulation(0, state.lastElapsed);
     },

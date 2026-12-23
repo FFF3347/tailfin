@@ -95,13 +95,14 @@ export interface ThreeWebGPUViewportProps {
 
 /**
  * React 19 StrictMode-safe imperative host for Three.js WebGPURenderer + TSL Compute.
+ * Spatial/temporal post-processing owns edge quality; MSAA is opt-in per viewport.
  * Safely serializes async `renderer.init()` with unmount cleanup, negotiates WebGPU
  * with device-loss recovery, and integrates live DPR, time-scale, pause, and capture.
  */
 export function ThreeWebGPUViewport({
   setup,
   maxDpr = 2,
-  antialias = true,
+  antialias = false,
   alpha = false,
   toneMapping = THREE.ACESFilmicToneMapping,
   toneMappingExposure = 1.0,
