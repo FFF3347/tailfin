@@ -1,6 +1,7 @@
-import { PISTON_AUDIO, TURBOFAN_AUDIO, type AudioProfile } from './audio-profiles';
+import { AFTERBURNING_TURBOFAN_AUDIO, PISTON_AUDIO, TURBOFAN_AUDIO, type AudioProfile } from './audio-profiles';
 import {
   HEAVY_CAMERA,
+  FIGHTER_CAMERA,
   SUPER_HEAVY_CAMERA,
   LIGHT_CAMERA,
   TRANSPORT_CAMERA,
@@ -10,6 +11,7 @@ import {
 import { AIRCRAFT_NODES } from './cirrus-nodes';
 import {
   HEAVY_CRUISE,
+  SUPERSONIC_CRUISE,
   SUPER_HEAVY_CRUISE,
   LIGHT_CRUISE,
   TRANSPORT_CRUISE,
@@ -59,6 +61,28 @@ const cirrusTexture = <Name extends string>(name: Name) =>
   `${SR22T}/textures/${name}.webp` as const;
 
 export const FLEET = {
+  'mirage-2000': {
+    manufacturer: 'Dassault',
+    model: 'Mirage 2000',
+    tag: 'F-2000',
+    aliases: ['Mirage', 'Mirage 2000', 'Mirage IIIC', 'Dassault Mirage'],
+    category: 'general',
+    family: null,
+    action: null,
+    span: 9.1,
+    retractableGear: false,
+    liveries: ['cobalt', 'glacier', 'meridian'],
+    art: 'aircraft/mirage-2000',
+    motion: SUPERSONIC_CRUISE,
+    camera: FIGHTER_CAMERA,
+    audio: AFTERBURNING_TURBOFAN_AUDIO,
+    effects: { shadowHalfExtentM: 6, wingLights: { rightM: 4.55, upM: 0.18, aftM: 0 } },
+    assets: {
+      model: 'aircraft/mirage-2000/procedural.glb',
+      textures: {},
+      requiredNodes: [],
+    },
+  },
   sr22t: {
     manufacturer: 'Cirrus',
     model: 'SR22T G7',
