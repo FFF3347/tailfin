@@ -32,7 +32,7 @@ import {
   type Continent,
   type Ocean,
 } from '@/navigation/world-tours.catalog';
-import { hasFlightImage, previewRank } from '@/navigation/flight-previews';
+import { previewRank } from '@/navigation/flight-previews';
 import { CopyFlyby } from './CopyFlyby';
 import { DestinationImage } from './DestinationImage';
 import { AtlasMap } from './AtlasMap';
