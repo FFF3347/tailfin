@@ -340,7 +340,7 @@ describe('Coastlines and city geometry', () => {
     const projection = cityProjection(10, 179.999)!;
     const tiles = cityWindow(projection, 0, 0);
     const d = tiles.map(({ x, z, meters }) => Math.hypot(x + meters / 2, z + meters / 2));
-    expect(tiles).toHaveLength(13);
+    expect(tiles).toHaveLength(16);
     expect(d).toEqual(d.toSorted((a, b) => a - b));
     expect(new Set(tiles.map((v) => v.key)).size).toEqual(tiles.length);
     expect(tiles.some((t) => t.key.startsWith('14/0/') && t.x > 0)).toBe(true);

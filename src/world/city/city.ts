@@ -160,7 +160,7 @@ export function createCity(params: CityLighting, surface: SurfaceMap) {
     nextReview = t + 0.8;
     x0 = x;
     z0 = z;
-    shadows.radius.value = meters * (budget >= 13 ? 1.91 : 1.35);
+    shadows.radius.value = meters * (budget >= 14 ? 2.15 : 1.55);
     const tiles = cityWindow(projection, x, z);
     request(
       tiles
@@ -196,7 +196,7 @@ export function createCity(params: CityLighting, surface: SurfaceMap) {
       return blocks.size;
     },
     setBudget(count: number) {
-      budget = count;
+      budget = count === 0 ? 0 : Math.min(24, count * 2);
       nextReview = 0;
     },
     sample: shadows.sample,
@@ -219,7 +219,7 @@ export function createCity(params: CityLighting, surface: SurfaceMap) {
         scene,
         camera,
         params.uniforms.uElapsed.value,
-        budget >= 13 && surface.hasWater(),
+        budget >= 14 && surface.hasWater(),
       );
     },
   };

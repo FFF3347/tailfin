@@ -42,5 +42,5 @@ export function cityWindow(
   }
   const priority = (v: BlockTile) =>
     (v.x + 0.5 * meters - focusX) ** 2 + (v.z + 0.5 * meters - focusZ) ** 2;
-  return tiles.toSorted((a, b) => priority(a) - priority(b)).slice(0, 13);
+  return tiles.toSorted((a, b) => priority(a) - priority(b)).slice(0, 24);
 }
