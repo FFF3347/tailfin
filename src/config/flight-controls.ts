@@ -40,6 +40,7 @@ export const STANDARD_PAD = {
   decrease: { name: 'LT', button: 6 },
   increase: { name: 'RT', button: 7 },
   aircraftAction: { name: 'D-pad ↓', button: 13 },
+  // Fork addition: map the Xbox-style START control to the shared in-flight menu.
   menu: { name: 'START', button: 9 },
   dpadLeft: { name: '←', button: 14 },
   dpadRight: { name: '→', button: 15 },
