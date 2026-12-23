@@ -3,13 +3,13 @@ import type { AtmosphereCloudsHandle } from '@/contracts';
 import * as THREE from 'three/webgpu';
 import { bloom } from 'three/examples/jsm/tsl/display/BloomNode.js';
 import { fxaa } from 'three/examples/jsm/tsl/display/FXAANode.js';
+import { motionBlur } from 'three/examples/jsm/tsl/display/MotionBlur.js';
 import { traa } from 'three/examples/jsm/tsl/display/TRAANode.js';
 import {
   convert,
   convertToTexture,
   max,
   mix,
-  motionBlur,
   mrt,
   output,
   pass,
