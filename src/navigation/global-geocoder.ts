@@ -33,7 +33,7 @@ const EARTH_RADIUS_KM = 6371.0088;
 const MAX_WEB_MERCATOR_LAT = 85;
 const DEDUP_PROXIMITY_KM = 5;
 const REMOTE_TIMEOUT_MS = 4500;
-const DEFAULT_GEOCODED_ALT_M = 1500;
+const DEFAULT_GEOCODED_ALT_M = 6000;
 const DEFAULT_GEOCODED_HEADING_DEG = 335;
 
 export function formatLatLon(lat: number, lon: number, decimals = 3): string {
@@ -187,27 +187,6 @@ export function parseCoordinates(input: string): ParsedCoordinate | null {
   return finalizeCoordinate(first.value, second.value);
 }
 
-function recommendedLandmarkAltitude(landmark: GlobalLandmark): number {
-  // Keep lowland/coastal sightseeing flights close to the terrain instead of
-  // launching every catalog destination several kilometres above sea level.
-  switch (landmark.category) {
-    case 'heritage':
-    case 'city':
-    case 'coast':
-    case 'island':
-    case 'lake':
-      return 1500;
-    case 'canyon':
-    case 'fjord':
-    case 'desert':
-    case 'glacier':
-      return 2500;
-    case 'volcano':
-      return 3500;
-    case 'alpine':
-      return landmark.recommendedAltM;
-  }
-}
 
 export function landmarkToLocationResult(landmark: GlobalLandmark): GlobalLocationResult {
   return {
@@ -219,7 +198,7 @@ export function landmarkToLocationResult(landmark: GlobalLandmark): GlobalLocati
     lat: landmark.lat,
     lon: landmark.lon,
     headingDeg: landmark.headingDeg,
-    recommendedAltM: recommendedLandmarkAltitude(landmark),
+    recommendedAltM: landmark.recommendedAltM,
     source: 'landmark',
     subtitle: [landmark.icao, countryName(landmark.region)].filter(Boolean).join(' · '),
   };
