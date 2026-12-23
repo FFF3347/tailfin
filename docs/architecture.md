@@ -29,6 +29,14 @@ When the selected French territory is outside metropolitan France, [LaunchScreen
 
 The classification is based on [france-launch](../src/navigation/france-launch.ts): `isMetropolitanCoordinate` checks the detailed metropolitan polygon (including Corsica), while `isFrenchCoordinate` separately validates the supported French overseas territory bounds for coordinate and place search. The launch screen persists the selected location as before; the map switch does not change flight initialization, heading or recommended altitude.
 
+## Persistent browser cache
+
+[The service worker](../public/sw.js) caches successful same-origin files under the `/assets/` tree with a cache-first policy. This keeps aircraft models, textures and other static resources available between visits, including offline after the first successful download. The cache is bounded to 500 entries and trims older entries when it grows beyond that limit. Its versioned name (`tailfin-static-assets-v1`) is deliberately separate from map storage; bump the version when changing cache invalidation policy.
+
+The [tile disk cache](../src/platform/storage/tiles.ts) remains responsible for downloaded elevation and satellite tiles. It uses Cache Storage too, but has its own 2,400-entry limit and pruning policy. Dynamic weather, navigation responses and application HTML are not cached by the service worker, so updates and live data are not hidden behind stale responses. Storage quota failures and unsupported/private browsing contexts fall back to ordinary network loading without blocking the simulator.
+
+The service worker is registered at the Vite base path, so the same code works on local root hosting and the `/tailfin/` GitHub Pages deployment. Its first installation controls subsequent asset requests; resources already fetched before activation are cached when next requested.
+
 ## Choosing an extension point
 
 - **Paint only.** Add a [scheme](../src/config/liveries.catalog.ts) to the compatible [fleet entries](../src/config/fleet.catalog.ts). The first scheme is the default.
