@@ -8,6 +8,20 @@ import { preferences } from '@/platform/storage/preferences';
 import '@/app/base.css';
 
 const FlightDeck = lazy(() => import('@/app/FlightDeck'));
+// Keep static aircraft models and textures between visits on secure origins.
+if ('serviceWorker' in navigator) {
+  void navigator.serviceWorker
+    .register(import.meta.env.BASE_URL + 'sw.js', {
+      scope: import.meta.env.BASE_URL,
+      updateViaCache: 'none',
+    })
+    .then((registration) => registration.update())
+    .catch((error: unknown) => {
+      // The simulator remains fully usable when offline storage is unavailable.
+      console.info('[Tailfin] Persistent asset cache unavailable:', error);
+    });
+}
+
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing Tailfin mount point');
 const query = new URLSearchParams(location.search);
