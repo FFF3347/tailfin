@@ -202,6 +202,7 @@ export function FlightHub(props: HubProps) {
   const { chrome, viewportControls } = useFlightContext();
   const vp = useViewportControls(viewportControls);
   const [page, setPage] = useState<Page>('atlas');
+  const initialMenuOpened = useRef(false);
   const [version, setVersion] = useState(0);
   const photographing = useRef(false);
   const [armed, setArmed] = useState(false);
@@ -234,6 +235,11 @@ export function FlightHub(props: HubProps) {
     }
   }, [handle, notify, params]);
   const open = chrome?.controlsOpen ?? false;
+  useEffect(() => {
+    if (!chrome || initialMenuOpened.current) return;
+    initialMenuOpened.current = true;
+    chrome.setControlsOpen(true);
+  }, [chrome]);
   const toggleFlash = useCallback(() => {
     if (!flashEnabled) {
       notify({
