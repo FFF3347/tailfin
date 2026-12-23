@@ -47,7 +47,8 @@ function AircraftCover({
   const image = useRef<HTMLImageElement>(null);
   const finish = handle.getFinish(item.id);
   const [saved, setSaved] = useState<{ finish: typeof finish; url: string }>();
-  const stock = sameFinish(finish, factoryFinish(item.id));
+  const generatedMirageCover = item.id === 'mirage-2000';
+  const stock = sameFinish(finish, factoryFinish(item.id)) && !generatedMirageCover;
   useEffect(() => {
     if (inside || stock || saved?.finish === finish || !image.current) return;
     const controller = new AbortController();
@@ -70,21 +71,31 @@ function AircraftCover({
       controller.abort();
     };
   }, [finish, handle, inside, item.id, saved, stock]);
-  const cover = inside
-    ? artwork(item.art + '/cockpit')
-    : !stock && saved?.finish === finish
-      ? saved.url
-      : artwork(item.art + '/hangar');
+  const cover = generatedMirageCover
+    ? !inside && saved?.finish === finish ? saved.url : undefined
+    : inside
+      ? artwork(item.art + '/cockpit')
+      : !stock && saved?.finish === finish
+        ? saved.url
+        : artwork(item.art + '/hangar');
   return (
-    <img
-      ref={image}
-      loading="lazy"
-      decoding="async"
-      alt={item.name}
-      className="tf-cover"
-      key={String(inside)}
-      src={cover}
-    />
+    cover ? (
+      <img
+        ref={image}
+        loading="lazy"
+        decoding="async"
+        alt={item.name}
+        className="tf-cover"
+        key={String(inside)}
+        src={cover}
+      />
+    ) : (
+      <div className="tf-cover tf-cover-placeholder" aria-label={item.name + (inside ? ' cockpit' : ' vue extérieure')}>
+        <strong>DASSAULT</strong>
+        <span>MIRAGE 2000</span>
+        <small>{inside ? 'Cockpit' : 'Aperçu 3D en préparation'}</small>
+      </div>
+    )
   );
 }
 
