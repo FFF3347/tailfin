@@ -35,8 +35,8 @@
     left: 50%;
     transform: translateX(-50%);
     color: rgb(228 241 255 / 86%);
-    font: 600 9px/1 system-ui, sans-serif;
-    letter-spacing: .12em;
+    font: 600 9px / 1 system-ui, sans-serif;
+    letter-spacing: 0.12em;
     white-space: nowrap;
     text-shadow: 0 1px 5px #06111f;
   }
@@ -50,8 +50,14 @@
     pointer-events: none;
   }
 
-  .tf-virtual-stick__axis--h { width: 76%; height: 1px; }
-  .tf-virtual-stick__axis--v { width: 1px; height: 76%; }
+  .tf-virtual-stick__axis--h {
+    width: 76%;
+    height: 1px;
+  }
+  .tf-virtual-stick__axis--v {
+    width: 1px;
+    height: 76%;
+  }
 
   .tf-virtual-stick__knob {
     position: absolute;
