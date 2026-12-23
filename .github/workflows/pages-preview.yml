@@ -33,7 +33,7 @@ jobs:
           cp LICENSE dist/LICENSE
           cp docs/third-party.md dist/third-party.md
           cp README-GAME-DOCK.md dist/README-GAME-DOCK.md
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v4
         with:
           path: dist
   deploy:
@@ -45,4 +45,4 @@ jobs:
     steps:
       - name: Deploy
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
