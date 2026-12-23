@@ -523,40 +523,9 @@ export async function createFlight(
   });
 
   const shutter = createFlightShutter(canvas, render, () => disposables.isDisposed);
-  // Keep flight physics deterministic across 60/90/120 Hz displays.
-  // Rendering remains once per animation frame; simulation advances at 120 Hz.
-  const simulationStepSeconds = 1 / 120;
-  const maxSimulationCatchUpSeconds = 0.1;
-  let simulationAccumulator = 0;
-  let simulationElapsed = 0;
-  const updateFixedStep = (deltaSeconds: number) => {
-    const frameDelta = Number.isFinite(deltaSeconds)
-      ? THREE.MathUtils.clamp(deltaSeconds, 0, maxSimulationCatchUpSeconds)
-      : 0;
-    simulationAccumulator = Math.min(
-      simulationAccumulator + frameDelta,
-      maxSimulationCatchUpSeconds,
-    );
-
-    let steps = 0;
-    while (
-      simulationAccumulator + 1e-9 >= simulationStepSeconds &&
-      steps < 12
-    ) {
-      simulationElapsed += simulationStepSeconds;
-      stepSimulation(simulationStepSeconds, simulationElapsed);
-      simulationAccumulator -= simulationStepSeconds;
-      steps += 1;
-    }
-
-    // Preserve zero-delta synchronization for settings changes while paused
-    // or when a display frame arrives before the next physics tick.
-    if (steps === 0) stepSimulation(0, simulationElapsed);
-  };
-
   const controller: ThreeWebGPUController = {
     observeFrameTime: quality.observe,
-    update: updateFixedStep,
+    update: stepSimulation,
     render() {
       render();
       shutter.present(atmosphere.getLightningFlashIntensity());
