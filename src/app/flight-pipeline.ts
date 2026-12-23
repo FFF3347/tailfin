@@ -3,32 +3,58 @@ import type { AtmosphereCloudsHandle } from '@/contracts';
 import * as THREE from 'three/webgpu';
 import { bloom } from 'three/examples/jsm/tsl/display/BloomNode.js';
 import { fxaa } from 'three/examples/jsm/tsl/display/FXAANode.js';
+import { traa } from 'three/examples/jsm/tsl/display/TRAANode.js';
 import {
   convert,
   convertToTexture,
   max,
   mix,
+  motionBlur,
+  mrt,
+  output,
   pass,
   renderOutput,
   screenSize,
   screenUV,
+  velocity,
   vec2,
   vec4,
 } from 'three/tsl';
 
-export function createFlightPipeline(ctx: ThreeWebGPUContext, atmosphere: AtmosphereCloudsHandle) {
+export function createFlightPipeline(
+  ctx: ThreeWebGPUContext,
+  atmosphere: AtmosphereCloudsHandle,
+  options: { temporalEffects?: boolean } = {},
+) {
   const { renderer, scene, camera, disposables } = ctx;
   const renderPipeline = new THREE.RenderPipeline(renderer);
   const scenePass = pass(scene, camera);
+  const sceneColor = scenePass.getTextureNode('output');
+  const sceneDepth = scenePass.getTextureNode('depth');
+  let temporalAA: ReturnType<typeof traa> | undefined;
+  let sceneBeauty: THREE.Node<'vec4'> = sceneColor;
+
+  if (options.temporalEffects) {
+    // TRAA requires MSAA to be disabled at renderer creation. The viewport uses
+    // temporal reprojection on desktop and keeps its lightweight mobile path.
+    scenePass.setMRT(mrt({ output, velocity }));
+    const velocityTexture = scenePass.getTextureNode('velocity');
+    temporalAA = traa(sceneColor, sceneDepth, velocityTexture, camera);
+    temporalAA.maxVelocityLength = 96;
+    // Keep motion blur restrained: the flight camera moves quickly and a full
+    // velocity blur would soften the entire landscape rather than add realism.
+    sceneBeauty = motionBlur(temporalAA, velocityTexture.mul(0.14), 8);
+  }
+
   const cloudComposite = atmosphere.createVolumetricCloudCompositeNode(
-    scenePass.getTextureNode('output'),
-    scenePass.getTextureNode('depth'),
+    sceneBeauty,
+    sceneDepth,
     camera,
   );
   const cloudTex = convertToTexture(cloudComposite);
   const bloomPass = bloom(cloudTex, 0.14, 0.4, 1.55);
-  // Depth-gated cloud compositing happens after MSAA. Only smooth airframe
-  // edges here so the map, instrument text and ground retain their resolution.
+  // Cloud compositing remains depth-aware; final FXAA cleans edges introduced
+  // by the cloud layer and preserves the map/instrument detail.
   renderPipeline.outputColorTransform = false;
   const output = renderOutput(
     vec4(cloudTex.rgb.add(bloomPass.rgb), 1),
@@ -51,6 +77,7 @@ export function createFlightPipeline(ctx: ThreeWebGPUContext, atmosphere: Atmosp
     display.dispose();
     bloomPass.dispose();
     cloudTex.dispose();
+    temporalAA?.dispose();
     scenePass.dispose();
     renderPipeline.dispose();
   });
@@ -66,5 +93,11 @@ export function createFlightPipeline(ctx: ThreeWebGPUContext, atmosphere: Atmosp
       renderer.setRenderTarget(target);
     }
   }
-  return { drawOffscreen, render: () => renderPipeline.render() };
+  return {
+    drawOffscreen,
+    render: () => renderPipeline.render(),
+    resize(width: number, height: number) {
+      temporalAA?.setSize(width, height);
+    },
+  };
 }
