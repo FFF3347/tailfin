@@ -11,6 +11,7 @@ import {
   max,
   mix,
   mrt,
+  int,
   output,
   pass,
   renderOutput,
@@ -41,11 +42,9 @@ export function createFlightPipeline(
     const velocityTexture = scenePass.getTextureNode('velocity');
     temporalAA = traa(sceneColor, sceneDepth, velocityTexture, camera);
     temporalAA.maxVelocityLength = 96;
-    const size = ctx.getSize();
-    temporalAA.setSize(Math.round(size.width * size.dpr), Math.round(size.height * size.dpr));
     // Keep motion blur restrained: the flight camera moves quickly and a full
     // velocity blur would soften the entire landscape rather than add realism.
-    sceneBeauty = motionBlur(temporalAA, velocityTexture.mul(0.14), 8);
+    sceneBeauty = motionBlur(temporalAA, velocityTexture.mul(0.14), int(8));
   }
 
   const cloudComposite = atmosphere.createVolumetricCloudCompositeNode(
@@ -58,12 +57,12 @@ export function createFlightPipeline(
   // Cloud compositing remains depth-aware; final FXAA cleans edges introduced
   // by the cloud layer and preserves the map/instrument detail.
   renderPipeline.outputColorTransform = false;
-  const output = renderOutput(
+  const finalColorOutput = renderOutput(
     vec4(cloudTex.rgb.add(bloomPass.rgb), 1),
     renderer.toneMapping,
     renderer.outputColorSpace,
   );
-  const display = convertToTexture(vec4(output.rgb, cloudTex.a));
+  const display = convertToTexture(vec4(finalColorOutput.rgb, cloudTex.a));
   const antialiased = convert(fxaa(display), 'vec4') as THREE.Node<'vec4'>;
   const mask = (x: number, y: number) => display.sample(screenUV.add(vec2(x, y).div(screenSize))).a;
   const silhouette = max(
@@ -98,8 +97,8 @@ export function createFlightPipeline(
   return {
     drawOffscreen,
     render: () => renderPipeline.render(),
-    resize(width: number, height: number, dpr = 1) {
-      temporalAA?.setSize(Math.round(width * dpr), Math.round(height * dpr));
+    resize(_width: number, _height: number, _dpr = 1) {
+      // TRAANode synchronizes its render-target size from the beauty pass each frame.
     },
   };
 }
