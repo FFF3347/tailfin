@@ -436,8 +436,10 @@ export async function createFlight(
   // the exception-based fallback below while leaving the HUD and audio operational.
   // Re-enable optional GPU passes only after the base scene is visibly rendering.
   let cityLightingEnabled = true;
-  let cloudPassEnabled = cloudVisualTest;
-  let postPipelineEnabled = cloudVisualTest;
+  // Restore volumetric clouds and compositing on desktop by default.
+  // Keep the conservative direct-render path on Apple mobile until separately validated.
+  let cloudPassEnabled = !appleMobileRenderPath;
+  let postPipelineEnabled = !appleMobileRenderPath;
   // A transient direct-render exception must not permanently disable the only
   // remaining render path. Retry on the next frame and report recovery once.
   let directRenderFailures = 0;
