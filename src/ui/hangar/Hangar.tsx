@@ -44,7 +44,7 @@ function AircraftCover({
   handle: HangarHandle;
   inside: boolean;
 }) {
-  const image = useRef<HTMLImageElement>(null);
+  const image = useRef<HTMLDivElement>(null);
   const finish = handle.getFinish(item.id);
   const [saved, setSaved] = useState<{ finish: typeof finish; url: string }>();
   const generatedMirageCover = item.id === 'mirage-2000';
@@ -79,23 +79,21 @@ function AircraftCover({
         ? saved.url
         : artwork(item.art + '/hangar');
   return (
-    cover ? (
-      <img
-        ref={image}
-        loading="lazy"
-        decoding="async"
-        alt={item.name}
-        className="tf-cover"
-        key={String(inside)}
-        src={cover}
-      />
-    ) : (
-      <div className="tf-cover tf-cover-placeholder" aria-label={item.name + (inside ? ' cockpit' : ' vue extérieure')}>
-        <strong>DASSAULT</strong>
-        <span>MIRAGE 2000</span>
-        <small>{inside ? 'Cockpit' : 'Aperçu 3D en préparation'}</small>
-      </div>
-    )
+    <div
+      ref={image}
+      className={'tf-cover' + (cover ? '' : ' tf-cover-placeholder')}
+      aria-label={item.name + (inside ? ' cockpit' : ' vue extérieure')}
+    >
+      {cover ? (
+        <img loading="lazy" decoding="async" alt={item.name} src={cover} />
+      ) : (
+        <>
+          <strong>DASSAULT</strong>
+          <span>MIRAGE 2000</span>
+          <small>{inside ? 'Cockpit' : 'Aperçu 3D en préparation'}</small>
+        </>
+      )}
+    </div>
   );
 }
 
