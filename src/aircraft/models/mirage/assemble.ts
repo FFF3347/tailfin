@@ -69,6 +69,7 @@ export async function assemble({
   const skin = material('Skin', 0xb9c2ca, 0.62, 0.34);
   const wing = material('Wing', 0xaeb8c2, 0.58, 0.39);
   const fin = material('Fin', 0x7d8996, 0.58, 0.36);
+  wing.side = THREE.DoubleSide;
   const dark = material('Engine', 0x252b31, 0.72, 0.3);
   const glass = new THREE.MeshPhysicalMaterial({
     color: 0x24465d,
@@ -149,7 +150,14 @@ export async function assemble({
   controlSurface(body, 'JetFlapR1', 2.7, 0.035, 2.45, 2.1, 0.55, control);
   controlSurface(body, 'JetPitchL', -0.55, 0.02, 3.55, 0.8, 0.55, control);
   controlSurface(body, 'JetPitchR', 0.55, 0.02, 3.55, 0.8, 0.55, control);
-  controlSurface(body, 'JetYaw', 0, 1.15, 3.05, 0.12, 1.2, control);
+  const rudder = new THREE.Group();
+  rudder.name = 'JetYaw';
+  rudder.position.set(0, 1.35, 3.25);
+  rudder.userData['hinge'] = [0, 1, 0];
+  const rudderMesh = new THREE.Mesh(new THREE.BoxGeometry(0.09, 2.2, 0.72), control);
+  rudderMesh.castShadow = true;
+  rudder.add(rudderMesh);
+  body.add(rudder);
 
   // Required animation anchors; this single-engine fighter has no propellers.
   const rotorL = new THREE.Object3D();
