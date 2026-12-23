@@ -15,7 +15,7 @@ Conserver le moteur et les apports du projet original, tout en développant une 
 
 - Expérience de lancement adaptée à la France : sélection cartographique, recherche de lieux et prise en compte des territoires ultramarins.
 - Améliorations de navigation dans les menus et des commandes à la manette, dont le bouton START des manettes Xbox pour ouvrir le menu commun.
-- Ajout/intégration du Mirage 2000 et d'un indicateur Mach avec distinction subsonique/supersonique.
+- Ajout du Mirage 2000 avec cellule procédurale dédiée, commandes de surfaces mobiles, profil de vol supersonique et indicateur Mach.
 - Mise en place d'un cache persistant des ressources statiques pour améliorer les chargements répétés.
 - Préparation d'une distribution autonome sur GitHub Pages et d'une intégration dans GAME-DOCK.
 
