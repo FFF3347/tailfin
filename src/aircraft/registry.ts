@@ -7,6 +7,7 @@ import type { AircraftId } from '@/contracts';
 import { bindAirbusControls } from './models/a350/animation';
 import { bindTransportControls } from './transport-controls';
 import { bindCirrusControls } from './models/sr22t/animation';
+import { bindJetControls } from './jet-controls';
 import type {
   AircraftRigUpdateInput,
   AircraftEnvironment,
