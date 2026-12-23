@@ -29,7 +29,7 @@ export function FranceLaunchMap({ selected, onSelect }: FranceLaunchMapProps) {
         lat: 46.6,
         lon: 2.4,
         headingDeg: 335,
-        recommendedAltM: 1500,
+        recommendedAltM: 6000,
       });
       return;
     }
@@ -45,7 +45,7 @@ export function FranceLaunchMap({ selected, onSelect }: FranceLaunchMapProps) {
       lat,
       lon,
       headingDeg: 335,
-      recommendedAltM: 1500,
+      recommendedAltM: 6000,
     });
   }
 
