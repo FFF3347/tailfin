@@ -198,8 +198,13 @@
 }
 .tf-hud {
   bottom: max(3.7vh, env(safe-area-inset-bottom));
+  width: 96vw;
+  max-width: 1800px;
+  box-sizing: border-box;
+  justify-content: space-between;
   gap: 17px;
   padding: 10px 18px;
+  background: rgba(5, 14, 24, 0.75);
   pointer-events: none;
 }
 .tf-hud div {
