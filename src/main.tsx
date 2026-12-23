@@ -24,9 +24,6 @@ if ('serviceWorker' in navigator) {
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing Tailfin mount point');
-const query = new URLSearchParams(location.search);
-const cleanCaptureMode = query.get('clean') === '1' || query.get('hud') === '0';
-const sharedFlight = query.has('flight');
 
 function TailfinEntry() {
   return (
