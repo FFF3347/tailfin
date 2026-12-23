@@ -1,9 +1,7 @@
-import { StrictMode, lazy, Suspense, useState } from 'react';
+import { StrictMode, lazy, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from '@/app/App';
 import { LoadingFlight } from '@/ui/FlightHub';
-import { LaunchScreen } from '@/ui/LaunchScreen';
-import type { LaunchLocation } from '@/navigation/france-launch';
 import { createLanguageSession } from '@/i18n/session';
 import { LanguageProvider } from '@/i18n/LanguageProvider';
 import { preferences } from '@/platform/storage/preferences';
@@ -17,17 +15,11 @@ const cleanCaptureMode = query.get('clean') === '1' || query.get('hud') === '0';
 const sharedFlight = query.has('flight');
 
 function TailfinEntry() {
-  const [launchLocation, setLaunchLocation] = useState<LaunchLocation | null>(null);
-  const shouldLaunch = !cleanCaptureMode && !sharedFlight && launchLocation === null;
   return (
     <App>
-      {shouldLaunch ? (
-        <LaunchScreen onLaunch={setLaunchLocation} />
-      ) : (
-        <Suspense fallback={<LoadingFlight />}>
-          <FlightDeck initialLocation={launchLocation ?? undefined} />
-        </Suspense>
-      )}
+      <Suspense fallback={<LoadingFlight />}>
+        <FlightDeck />
+      </Suspense>
     </App>
   );
 }
