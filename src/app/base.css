@@ -45,3 +45,14 @@ body,
   text-decoration: underline;
   text-underline-offset: 0.32em;
 }
+.recovery pre {
+  padding: 0.9rem 1rem;
+  border: 1px solid rgba(142, 180, 195, 0.3);
+  border-radius: 10px;
+  color: #c0cedc;
+  background: rgba(6, 18, 30, 0.72);
+  font-size: 0.78rem;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+}

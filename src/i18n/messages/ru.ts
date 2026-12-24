@@ -72,6 +72,7 @@ export const messages = {
     photograph: 'Сделать снимок',
   },
   tabs: {
+    depart: 'Вылет',
     atlas: 'Атлас мира',
     hangar: 'Самолёты',
     flight: 'Полёт',
@@ -81,6 +82,7 @@ export const messages = {
     album: 'Альбом',
   },
   compact: {
+    depart: 'Вылет',
     atlas: 'Карта',
     hangar: 'Парк',
     flight: 'Полёт',

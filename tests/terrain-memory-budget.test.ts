@@ -9,7 +9,7 @@ describe('terrain runtime memory budget', () => {
     expect(
       resolveTileRuntimeBudget({ maxTouchPoints: 5, viewportWidth: 390, viewportHeight: 844 }),
     ).toEqual({
-      maxConcurrentRequests: 8,
+      maxConcurrentRequests: 5,
       demCacheEntries: 320,
       colorCacheEntries: 1280,
     });

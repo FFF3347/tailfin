@@ -234,14 +234,22 @@ export async function createFlight(
       : createFlightPipeline(ctx, atmosphere, {
           temporalEffects: !appleMobileRenderPath && !cloudVisualTest,
         });
-  const quality = createFlightQuality((status, budget) => {
-    terrain.setCityBudget(
-      status.level === 'performance' ? 0 : status.level === 'balanced' ? 7 : 13,
-    );
-    atmosphere.setCloudBudget(budget.clouds);
-    viewportControls.setRenderBudget(budget.screen);
-    callbacks?.onQuality?.(status);
-  }, callbacks?.initialQuality);
+  const quality = createFlightQuality(
+    (status, budget) => {
+      terrain.setCityBudget(
+        status.level === 'performance' ? 0 : status.level === 'balanced' ? 7 : 13,
+      );
+      atmosphere.setCloudBudget(budget.clouds);
+      viewportControls.setRenderBudget(budget.screen);
+      callbacks?.onQuality?.(status);
+    },
+    callbacks?.initialQuality,
+    {
+      // Auto quality must never climb back to high/ultra on iPhone: the
+      // memory and frame-time cost is what kills the Safari tab.
+      maxAutoLevel: appleMobileRenderPath ? 'balanced' : undefined,
+    },
+  );
   let strikes = 0;
   let telemetryNotifyAccum = 0;
   let lastReportedTileCount = -1;

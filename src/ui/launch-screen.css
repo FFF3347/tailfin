@@ -455,3 +455,19 @@
   outline: 2px solid #e9ae72;
   outline-offset: 1px;
 }
+
+/* Départ section inside the unified menu (preflight and in flight). */
+.tf-launch-panel {
+  padding-bottom: 28px;
+}
+.tf-launch-panel .tf-launch-intro {
+  padding: 4px 0 22px;
+}
+.tf-launch-panel .tf-launch-intro h1 {
+  font-size: clamp(26px, 3.4vw, 42px);
+}
+@media (max-height: 560px) {
+  .tf-launch-panel .tf-launch-intro {
+    display: none;
+  }
+}

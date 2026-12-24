@@ -137,7 +137,7 @@ export function ThreeWebGPUViewport({
     const appleMobile = isAppleMobileDevice();
     if (appleMobile) {
       // Apply the mobile pixel cap before renderer allocation, not after scene setup.
-      viewportControls.setRenderBudget({ pixels: 900_000, minDpr: 0.7, maxDpr: 0.85 });
+      viewportControls.setRenderBudget({ pixels: 650_000, minDpr: 0.6, maxDpr: 0.75 });
     }
 
     const width = Math.max(container.clientWidth, 1);

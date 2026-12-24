@@ -214,7 +214,7 @@ export function FlightHub(props: HubProps) {
   const { handle, params, quality, radio, nav, toast, notify } = props;
   const { chrome, viewportControls } = useFlightContext();
   const vp = useViewportControls(viewportControls);
-  const [page, setPage] = useState<Page>('atlas');
+  const [page, setPage] = useState<Page>('depart');
   const [version, setVersion] = useState(0);
   const photographing = useRef(false);
   const [armed, setArmed] = useState(false);
@@ -283,8 +283,8 @@ export function FlightHub(props: HubProps) {
       window.cancelAnimationFrame(frame);
     };
   }, [chrome]);
-  // The single start menu already collected every choice: begin directly in
-  // flight. The original menu stays available in flight (button, Esc, START).
+  // Begin directly in flight. The unified menu (button, Esc, START) is the
+  // same menu as before takeoff, Départ section included.
   const toggleFlash = useCallback(() => {
     if (!flashEnabled) {
       notify({

@@ -457,3 +457,86 @@
     min-height: 39px;
   }
 }
+
+/* Unified menu: same shell before takeoff and in flight. */
+.tf-menu-state {
+  padding: 5px 10px;
+  border: 1px solid rgba(233, 174, 114, 0.45);
+  border-radius: 999px;
+  color: var(--tf-accent);
+  font: 650 10px var(--tf-mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.tf-menu-state[data-context='inflight'] {
+  border-color: rgba(126, 199, 160, 0.5);
+  color: #9fd8b8;
+}
+.tf-preflight-menu {
+  background:
+    radial-gradient(ellipse at 74% 14%, rgba(35, 91, 112, 0.28), transparent 38%),
+    radial-gradient(ellipse at 12% 88%, rgba(32, 69, 92, 0.22), transparent 36%),
+    linear-gradient(115deg, rgba(4, 13, 23, 0.94) 0%, rgba(8, 18, 30, 0.9) 55%, rgba(8, 18, 29, 0.92) 100%),
+    #07111c;
+}
+.tf-resume:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.tf-contextual-panel {
+  min-height: 100%;
+}
+.tf-contextual-panel .tf-note {
+  max-width: 560px;
+}
+.tf-preflight-panel {
+  padding-bottom: 28px;
+}
+.tf-preflight-panel h2 {
+  margin: 10px 0 8px;
+  font-size: clamp(24px, 3vw, 36px);
+  font-weight: 600;
+  letter-spacing: -0.04em;
+}
+.tf-option-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 12px;
+  margin-top: 20px;
+}
+.tf-option-card {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  min-height: 64px;
+  padding: 16px 12px;
+  border: 1px solid rgba(142, 180, 195, 0.22);
+  border-radius: 14px;
+  color: #e9f1f3;
+  background: rgba(10, 26, 40, 0.72);
+  text-align: center;
+  cursor: pointer;
+}
+.tf-option-card svg {
+  width: 44px;
+  height: 66px;
+}
+.tf-option-card small {
+  color: #8fa8b4;
+}
+.tf-option-card:hover,
+.tf-option-card.is-selected {
+  border-color: #e9ae72;
+  background: rgba(233, 174, 114, 0.1);
+}
+@media (max-width: 820px) {
+  .tf-tabs {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+  }
+}
+@media (max-width: 740px) {
+  .tf-menu-state {
+    display: none;
+  }
+}
