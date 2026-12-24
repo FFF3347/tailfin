@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Button } from '@ui-sdk/react/button';
 import { Input } from '@ui-sdk/react/input';
 import { parseCoordinates } from '@/navigation';
@@ -6,9 +6,15 @@ import {
   isFrenchCoordinate,
   isMetropolitanCoordinate,
   QUICK_PLACES,
+  START_ALTITUDE_M,
   TERRITORIES,
   type LaunchLocation,
 } from '@/navigation/france-launch';
+import { bearingDegrees, nearestFranceAirport } from '@/navigation/france-airports';
+import { FLEET, type AircraftId } from '@/config/fleet.catalog';
+import type { WeatherPreset } from '@/contracts';
+import type { QualityMode } from '@/engine/core/flight-quality';
+import { isAppleMobileDevice } from '@engine/three/device-capabilities';
 import { useUi } from '@/i18n/LanguageProvider';
 import { FranceLaunchMap } from './FranceLaunchMap';
 import { WorldLaunchMap } from './WorldLaunchMap';
@@ -30,8 +36,55 @@ interface NominatimPlace {
   };
 }
 
+/** Everything chosen in the single start menu, handed to the simulator once. */
+export interface LaunchSelection {
+  readonly location: LaunchLocation;
+  readonly aircraft: AircraftId;
+  readonly weather: WeatherPreset;
+  readonly quality: QualityMode;
+}
+
 interface LaunchScreenProps {
-  onLaunch: (location: LaunchLocation) => void;
+  onLaunch: (selection: LaunchSelection) => void;
+}
+
+const AIRCRAFT_ORDER: AircraftId[] = [
+  'mirage-2000',
+  ...(Object.keys(FLEET) as AircraftId[]).filter((id) => id !== 'mirage-2000'),
+];
+
+const WEATHER_OPTIONS: ReadonlyArray<readonly [WeatherPreset, string]> = [
+  ['sky-clear', 'Ciel dégagé'],
+  ['golden-cumulus', 'Cumulus dorés'],
+  ['clear-alpine', 'Alpin dégagé'],
+  ['overcast-rain', 'Couvert et pluie'],
+  ['thunderstorm', 'Orage'],
+  ['imc-storm', 'Tempête IMC'],
+];
+
+const QUALITY_OPTIONS: ReadonlyArray<readonly [QualityMode, string]> = [
+  ['auto', 'Automatique'],
+  ['performance', 'Performance (portable)'],
+  ['balanced', 'Équilibrée'],
+  ['high', 'Haute (PC)'],
+  ['ultra', 'Ultra (PC)'],
+];
+
+/** Top-view Mirage 2000 silhouette, same proportions as the 3D model. */
+function MirageSilhouette() {
+  return (
+    <svg viewBox="0 0 100 150" role="img" aria-label="Silhouette du Mirage 2000 vue de dessus">
+      <path
+        d="M50 4 L54 34 L57 52 L94 104 L94 116 L58 108 L57 132 L62 142 L55 140 L52 146 L48 146 L45 140 L38 142 L43 132 L42 108 L6 116 L6 104 L43 52 L46 34 Z"
+        fill="#9fb8c8"
+        stroke="#e9ae72"
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
+      <ellipse cx="50" cy="46" rx="4.5" ry="13" fill="#1d3348" />
+      <path d="M50 4 L50 30" stroke="#e9ae72" strokeWidth="1.6" />
+    </svg>
+  );
 }
 
 export function LaunchScreen({ onLaunch }: LaunchScreenProps) {
@@ -44,7 +97,18 @@ export function LaunchScreen({ onLaunch }: LaunchScreenProps) {
   const [results, setResults] = useState<LaunchLocation[]>([]);
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState('');
-  const selectedIsOverseas = selected !== null && !isMetropolitanCoordinate(selected.lat, selected.lon);
+  const [aircraft, setAircraft] = useState<AircraftId>('mirage-2000');
+  const [weather, setWeather] = useState<WeatherPreset>('sky-clear');
+  const [quality, setQuality] = useState<QualityMode>(() =>
+    isAppleMobileDevice() ? 'performance' : preferences.quality.read(),
+  );
+  const [departure, setDeparture] = useState<'airport' | 'city'>('airport');
+  const airport = useMemo(
+    () => (selected ? nearestFranceAirport(selected.lat, selected.lon) : null),
+    [selected],
+  );
+  const selectedIsOverseas =
+    selected !== null && !isMetropolitanCoordinate(selected.lat, selected.lon);
 
   async function searchPlaces() {
     const term = query.trim();
@@ -66,7 +130,7 @@ export function LaunchScreen({ onLaunch }: LaunchScreenProps) {
           lat: coordinate.lat,
           lon: coordinate.lon,
           headingDeg: 335,
-          recommendedAltM: 6000,
+          recommendedAltM: START_ALTITUDE_M,
         },
       ]);
       return;
@@ -116,7 +180,7 @@ export function LaunchScreen({ onLaunch }: LaunchScreenProps) {
             lat,
             lon,
             headingDeg: 335,
-            recommendedAltM: 6000,
+            recommendedAltM: START_ALTITUDE_M,
           },
         ];
       });
@@ -132,7 +196,22 @@ export function LaunchScreen({ onLaunch }: LaunchScreenProps) {
   function confirm() {
     if (!selected) return;
     preferences.launchLocation.write(selected);
-    onLaunch(selected);
+    preferences.quality.write(quality);
+    const location: LaunchLocation =
+      departure === 'airport' && airport
+        ? {
+            id: 'airport-' + airport.code.toLowerCase(),
+            name: airport.name,
+            subtitle: 'Départ au-dessus de l’aéroport · ' + selected.name,
+            lat: airport.lat,
+            lon: airport.lon,
+            headingDeg: Math.round(
+              bearingDegrees(airport.lat, airport.lon, selected.lat, selected.lon),
+            ),
+            recommendedAltM: START_ALTITUDE_M,
+          }
+        : { ...selected, recommendedAltM: START_ALTITUDE_M };
+    onLaunch({ location, aircraft, weather, quality });
   }
 
   return (
@@ -291,8 +370,74 @@ export function LaunchScreen({ onLaunch }: LaunchScreenProps) {
               )}
             </div>
 
+            <div className="tf-launch-selected tf-launch-flight">
+              <span>03 / AVION ET CONDITIONS</span>
+              <div className="tf-launch-aircraft">
+                {aircraft === 'mirage-2000' ? (
+                  <MirageSilhouette />
+                ) : (
+                  <div className="tf-launch-aircraft-badge" aria-hidden="true">
+                    {FLEET[aircraft].tag}
+                  </div>
+                )}
+                <div>
+                  <strong>
+                    {FLEET[aircraft].manufacturer} {FLEET[aircraft].model}
+                  </strong>
+                  <p>
+                    Envergure {FLEET[aircraft].span.toLocaleString('fr-FR')} m · départ à{' '}
+                    {START_ALTITUDE_M.toLocaleString('fr-FR')} m
+                  </p>
+                </div>
+              </div>
+              <label>
+                Avion
+                <select
+                  value={aircraft}
+                  onChange={(event) => setAircraft(event.target.value as AircraftId)}
+                >
+                  {AIRCRAFT_ORDER.map((id) => (
+                    <option key={id} value={id}>
+                      {FLEET[id].manufacturer} {FLEET[id].model}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Météo et heure
+                <select
+                  value={weather}
+                  onChange={(event) => setWeather(event.target.value as WeatherPreset)}
+                >
+                  {WEATHER_OPTIONS.map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Qualité graphique
+                <select
+                  value={quality}
+                  onChange={(event) => setQuality(event.target.value as QualityMode)}
+                >
+                  {QUALITY_OPTIONS.map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <small>
+                Sur iPhone, « Performance » est le réglage sûr. Les autres options du menu de vol
+                (atlas mondial, livrées, audio, album) restent accessibles en vol via le bouton
+                Menu.
+              </small>
+            </div>
+
             <div className="tf-launch-selected">
-              <span>{t('launch.selectedSection', { defaultValue: '03 / POINT DE DÉPART' })}</span>
+              <span>{t('launch.selectedSection', { defaultValue: '04 / POINT DE DÉPART' })}</span>
               {selected ? (
                 <>
                   <strong>{selected.name}</strong>
@@ -308,6 +453,46 @@ export function LaunchScreen({ onLaunch }: LaunchScreenProps) {
                       'Sélectionnez un point sur la carte ou recherchez une destination.',
                   })}
                 </p>
+              )}
+              {selected && airport && (
+                <div className="tf-launch-departure" aria-label="Type de départ">
+                  <Button
+                    className={departure === 'airport' ? 'is-selected' : ''}
+                    onClick={() => setDeparture('airport')}
+                  >
+                    <span>
+                      Au-dessus de l’aéroport le plus proche
+                      <small>
+                        {airport.name} ({airport.code}) · à{' '}
+                        {airport.distanceKm.toLocaleString('fr-FR', {
+                          maximumFractionDigits: 0,
+                        })}{' '}
+                        km
+                      </small>
+                    </span>
+                  </Button>
+                  <Button
+                    className={departure === 'city' ? 'is-selected' : ''}
+                    onClick={() => setDeparture('city')}
+                  >
+                    <span>
+                      Au-dessus de {selected.name}
+                      <small>Départ direct au-dessus du lieu choisi</small>
+                    </span>
+                  </Button>
+                </div>
+              )}
+              {selected && !airport && (
+                <small>
+                  Aucun aéroport avec service régulier à moins de 250 km : départ au-dessus du lieu
+                  choisi.
+                </small>
+              )}
+              {selected && (
+                <small>
+                  Altitude de départ : {START_ALTITUDE_M.toLocaleString('fr-FR')} m au-dessus du
+                  niveau de la mer, relevée automatiquement au-dessus du relief si nécessaire.
+                </small>
               )}
               <Button className="tf-launch-start" disabled={!selected} onClick={confirm}>
                 {t('atlas.fly')} <span>→</span>

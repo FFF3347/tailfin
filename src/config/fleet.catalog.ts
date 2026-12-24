@@ -70,7 +70,7 @@ export const FLEET = {
     category: 'general',
     family: null,
     action: null,
-    span: 9.1,
+    span: 9.13,
     retractableGear: false,
     liveries: ['cobalt', 'glacier', 'meridian'],
     art: 'aircraft/mirage-2000',

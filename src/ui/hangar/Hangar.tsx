@@ -52,18 +52,27 @@ function AircraftCover({
   useEffect(() => {
     if (inside || stock || saved?.finish === finish || !image.current) return;
     const controller = new AbortController();
-    // Rendering a custom cover can decode a model. Wait until the card is in view.
-    const observer = new IntersectionObserver((entries) => {
-      if (controller.signal.aborted || !entries.some((entry) => entry.isIntersecting)) return;
-      observer.disconnect();
+    const load = () => {
+      if (controller.signal.aborted) return;
       void handle
         .getAircraftCover(item.id, controller.signal)
         .then((url) => {
           if (!controller.signal.aborted && url) setSaved({ finish, url });
         })
         .catch(() => {
-          /* Keep the flight photograph when a model cannot be loaded. */
+          /* Keep the placeholder when a model cannot be loaded. */
         });
+    };
+    // Rendering a custom cover can decode a model. Wait until the card is in
+    // view; without IntersectionObserver keep the placeholder instead of
+    // crashing the whole hangar.
+    if (typeof IntersectionObserver === 'undefined') {
+      return () => controller.abort();
+    }
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      observer.disconnect();
+      load();
     });
     observer.observe(image.current);
     return () => {
@@ -72,7 +81,9 @@ function AircraftCover({
     };
   }, [finish, handle, inside, item.id, saved, stock]);
   const cover = generatedMirageCover
-    ? !inside && saved?.finish === finish ? saved.url : undefined
+    ? !inside && saved?.finish === finish
+      ? saved.url
+      : undefined
     : inside
       ? artwork(item.art + '/cockpit')
       : !stock && saved?.finish === finish
@@ -88,8 +99,8 @@ function AircraftCover({
         <img loading="lazy" decoding="async" alt={item.name} src={cover} />
       ) : (
         <>
-          <strong>DASSAULT</strong>
-          <span>MIRAGE 2000</span>
+          <strong>{item.name}</strong>
+          <span>{item.tag}</span>
           <small>{inside ? 'Cockpit' : 'Aperçu 3D en préparation'}</small>
         </>
       )}

@@ -197,7 +197,8 @@
   box-shadow: 0 6px 22px #0002;
 }
 .tf-hud {
-  bottom: max(3.7vh, env(safe-area-inset-bottom));
+  top: auto;
+  bottom: max(24px, env(safe-area-inset-bottom));
   width: 96vw;
   max-width: 1800px;
   box-sizing: border-box;
@@ -523,12 +524,6 @@
   height: 34px;
   font-size: 10px;
   letter-spacing: 0.12em;
-}
-@media (hover: none), (pointer: coarse) {
-  /* Keep the instrument strip clear of the lower-corner flight controls. */
-  .tf-hud {
-    bottom: max(176px, calc(env(safe-area-inset-bottom) + 158px));
-  }
 }
 @media (max-width: 390px) {
   .tf-touch-controls {

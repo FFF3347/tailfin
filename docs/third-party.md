@@ -24,6 +24,7 @@ Submitted searches cache up to 32 successful results in memory for the page life
 - **Elevation** · [Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/) in Terrarium format. See the [source acknowledgements](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) for regional contributors.
 - **Cities, roads and water** · [OpenFreeMap](https://openfreemap.org/) · [© OpenMapTiles](https://openmaptiles.org/) · Data from [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under the ODbL. Geometry combines mapped footprints with estimated heights and procedural details.
 - **Night lighting** · [NASA GIBS](https://www.earthdata.nasa.gov/eosdis/science-system-description/eosdis-components/gibs), VIIRS Night Lights 2016. The renderer uses this layer to estimate light distribution. Weather and time of day are simulated.
+- **French airports** · [OurAirports](https://ourairports.com/data/) open data, embedded subset (France and overseas, scheduled service) used to propose the nearest departure airport in the start menu. No network request is made for this lookup.
 - **Geocoding** · Photon and Nominatim use [OpenStreetMap data](https://www.openstreetmap.org/copyright). Search results and simulated geographic features can be approximate or outdated.
 
 ## Sound

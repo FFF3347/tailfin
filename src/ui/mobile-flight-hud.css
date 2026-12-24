@@ -81,7 +81,6 @@
 
   .tf-hud {
     z-index: 13;
-    bottom: max(176px, calc(env(safe-area-inset-bottom) + 158px));
     width: calc(100vw - 16px);
     max-width: calc(100vw - 16px);
     box-sizing: border-box;

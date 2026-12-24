@@ -10,6 +10,7 @@ import type {
 import type { AtmosphereUniforms, SkyRadianceEvalFn } from './atmosphere-uniforms';
 import { cockpitView, FLEET } from '@/config/fleet.catalog';
 import { MOON_DIRECTION } from '@/config/celestial';
+import { isAppleMobileDevice } from '@engine/three/device-capabilities';
 import type { SkyPalette } from './sky-shader';
 import { aircraftLightTransmission } from './weather-lighting';
 
@@ -61,7 +62,10 @@ export function createAtmosphereLightingRig(params: {
   const sunLight = new THREE.DirectionalLight(palette.sunColor, palette.sunLightIntensity);
   sunLight.name = 'SunDirectionalLight';
   sunLight.castShadow = true;
-  sunLight.shadow.mapSize.set(2048, 2048);
+  // The shadow camera only covers the aircraft (7 m half extent): 1024 is
+  // plenty on iPhone and quarters the shadow-map memory.
+  const shadowSize = isAppleMobileDevice() ? 1024 : 2048;
+  sunLight.shadow.mapSize.set(shadowSize, shadowSize);
   sunLight.shadow.camera.left = -SHADOW_HALF_EXTENT;
   sunLight.shadow.camera.right = SHADOW_HALF_EXTENT;
   sunLight.shadow.camera.top = SHADOW_HALF_EXTENT;

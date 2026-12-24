@@ -218,7 +218,9 @@ export function ThreeWebGPUViewport({
           cancelAnimationFrame(rafId);
           const reason = details.message || 'Graphics device lost';
           console.error('[ThreeWebGPUViewport] WebGPU device lost:', reason, details);
-          if (recoveryAttempt < 2) {
+          // One recreation only on Apple mobile: repeated rebuilds reload terrain
+          // and aircraft and can push an already memory-starved tab over the edge.
+          if (recoveryAttempt < (isAppleMobileDevice() ? 1 : 2)) {
             setRecoveryMessage(`Périphérique graphique perdu (${reason}). Recréation du moteur…`);
             setRecoveryAttempt((attempt) => attempt + 1);
           } else {

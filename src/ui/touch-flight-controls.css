@@ -75,11 +75,21 @@
   }
 
   .tf-hotspot {
-    top: max(10px, env(safe-area-inset-top));
+    top: max(8px, env(safe-area-inset-top));
+    right: max(8px, env(safe-area-inset-right));
   }
 
-  .tf-hud {
-    top: max(64px, calc(env(safe-area-inset-top) + 56px));
+  /* Fixed HUD anchor on touch devices: one strip under the top buttons,
+     clear of the bottom-corner sticks in portrait and landscape. The
+     explicit bottom:auto prevents the desktop bottom anchor from stretching
+     the strip between top and bottom. */
+  .tf-ui .tf-hud {
+    top: max(58px, calc(env(safe-area-inset-top) + 50px));
+    bottom: auto;
+    left: 50%;
+    transform: translateX(-50%);
+    width: calc(100vw - 16px);
+    max-width: 720px;
   }
 }
 

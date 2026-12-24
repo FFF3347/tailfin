@@ -36,7 +36,7 @@ function lightStage(scene: THREE.Scene, size: number, bag: DisposableBag) {
     far: 4 * size,
   });
   key.shadow.camera.updateProjectionMatrix();
-  key.shadow.mapSize.set(1536, 1536);
+  key.shadow.mapSize.set(1024, 1024);
   key.shadow.bias = -0.00025;
   key.shadow.normalBias = size * 0.0004;
   key.shadow.radius = 3;
@@ -88,7 +88,8 @@ export function createInspection(
       const width = still ? 640 : canvas.clientWidth,
         height = still ? 360 : canvas.clientHeight;
       if (bag.isDisposed || !width || !height) return;
-      const ratio = Math.min(2, 2250 / Math.max(width, height));
+      // Cap the preview resolution: it shares the GPU with the live flight.
+      const ratio = Math.min(1.5, 1800 / Math.max(width, height));
       camera.aspect = width / height;
       const tail = pose === 'tail';
       const extent = tail
