@@ -69,7 +69,7 @@ export async function createFlight(
     viewportControls.setLoadingProgress(Math.min(0.78, ratio));
   };
 
-  const atmosphere = createAtmosphereClouds(scene, renderer, params);
+  const atmosphere = createAtmosphereClouds(scene, renderer, params, appleMobileRenderPath);
   disposables.add(() => atmosphere.dispose());
 
   await yieldToMain();
@@ -135,8 +135,12 @@ export async function createFlight(
     }
     if (!audio.muted && !audio.isUnlocked) audio.unlock();
   };
-  disposables.listen(window, 'pointerdown', tryUnlockAudio, { passive: true });
-  disposables.listen(window, 'keydown', tryUnlockAudio, { passive: true });
+  // The menu gesture already primed the shared context: unlock now so
+  // sound starts with the flight, not at the first control touch.
+  tryUnlockAudio();
+  disposables.listen(window, 'pointerdown', tryUnlockAudio, { passive: true, capture: true });
+  disposables.listen(window, 'touchend', tryUnlockAudio, { passive: true, capture: true });
+  disposables.listen(window, 'keydown', tryUnlockAudio, { passive: true, capture: true });
 
   const [initialAircraft] = await Promise.all([aircraftReady, terrainReadyPromise]);
   if (disposables.isDisposed) throw new Error('Scene disposed during asset & real-Earth tile load');
@@ -189,8 +193,32 @@ export async function createFlight(
   disposables.add(() => session.dispose());
   if (!(await fleet.select(params.aircraft, flightDynamics)) || disposables.isDisposed)
     throw new Error('Aircraft selection interrupted during setup');
+  if (initialLocation) {
+    // Terrain origin is already the chosen place: spawn at its centre with
+    // its heading, never at the legacy region-preset offset (SF Bay spawn
+    // projected onto Pau landed near Saint-Pé-de-Bigorre).
+    flightDynamics.teleportToGlobalSpawn({
+      altM: initialLocation.recommendedAltM ?? params.targetAltitudeMeters,
+      headingDeg: initialLocation.headingDeg ?? 335,
+      label: initialLocation.label,
+      lat: initialLocation.lat,
+      lon: initialLocation.lon,
+      immediate: true,
+    });
+    atmosphere.resetWeatherOrigin(
+      flightDynamics.aircraftPosition,
+      initialLocation.lat,
+      initialLocation.lon,
+    );
+  }
 
-  const initialLoc = resolveInitialLocationMeta(params.region);
+  const initialLoc = initialLocation
+    ? {
+        activeLocationId: initialLocation.id ?? null,
+        locationLabel: initialLocation.label,
+        locationTag: initialLocation.regionTag ?? initialLocation.label,
+      }
+    : resolveInitialLocationMeta(params.region);
   const state: SceneDirectorState = {
     currentRegion: params.region,
     currentTargetAltM: params.targetAltitudeMeters,
@@ -247,7 +275,10 @@ export async function createFlight(
     {
       // Auto quality must never climb back to high/ultra on iPhone: the
       // memory and frame-time cost is what kills the Safari tab.
-      maxAutoLevel: appleMobileRenderPath ? 'balanced' : undefined,
+      // Balanced triples the pixel budget and re-enables city buildings;
+      // on iPhone that is exactly the memory spike that kills the tab a
+      // few seconds in. Auto stays at Performance on Apple mobile.
+      maxAutoLevel: appleMobileRenderPath ? 'performance' : undefined,
     },
   );
   let strikes = 0;

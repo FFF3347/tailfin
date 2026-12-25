@@ -31,11 +31,9 @@ import {
 } from '../geo-math';
 import { RealEarthTileLoader } from './tile-streamer';
 import {
-  BASE_DEM_SIZE,
   DEFAULT_ORIGIN_LAT,
   DEFAULT_ORIGIN_LON,
   DETAIL_DEM_ROWS_PER_STEP,
-  DETAIL_DEM_SIZE,
   DETAIL_SNAP_METERS,
   FAR_DEM_ROWS_PER_STEP,
   FAR_FORWARD_BIAS_M,
@@ -43,7 +41,6 @@ import {
   FAR_SNAP_METERS,
   FAR_WINDOW_METERS,
   MID_DEM_ROWS_PER_STEP,
-  MID_DEM_SIZE,
   MID_FORWARD_BIAS_M,
   MID_RECENTER_THRESHOLD_M,
   MID_SNAP_METERS,
@@ -142,7 +139,7 @@ export function createAtlasStreamer(init: AtlasStreamerInit): AtlasStreamerHandl
 
   const farSlot = createCascadeSlot({
     id: 'far',
-    demSize: BASE_DEM_SIZE,
+    demSize: buffers.sizes.baseDem,
     rowsPerStep: FAR_DEM_ROWS_PER_STEP,
     demHeights: buffers.baseDemHeights,
     demHalf: buffers.baseDemHalf,
@@ -157,7 +154,7 @@ export function createAtlasStreamer(init: AtlasStreamerInit): AtlasStreamerHandl
 
   const midSlot = createCascadeSlot({
     id: 'mid',
-    demSize: MID_DEM_SIZE,
+    demSize: buffers.sizes.midDem,
     rowsPerStep: MID_DEM_ROWS_PER_STEP,
     demHeights: buffers.midDemHeights,
     demHalf: buffers.midDemHalf,
@@ -172,7 +169,7 @@ export function createAtlasStreamer(init: AtlasStreamerInit): AtlasStreamerHandl
 
   const detailSlot = createCascadeSlot({
     id: 'detail',
-    demSize: DETAIL_DEM_SIZE,
+    demSize: buffers.sizes.detailDem,
     rowsPerStep: DETAIL_DEM_ROWS_PER_STEP,
     demHeights: buffers.detailDemHeights,
     demHalf: buffers.detailDemHalf,

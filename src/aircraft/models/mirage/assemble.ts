@@ -167,11 +167,13 @@ export async function assemble({
   // Semicircular lateral intakes with dark inlet faces and splitter plates.
   for (const side of [-1, 1] as const) {
     const intake = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.4, 0.47, 3.6, 18, 1, false, 0, Math.PI),
+      new THREE.CylinderGeometry(0.47, 0.4, 3.6, 18, 1, false, 0, Math.PI),
       skin,
     );
     intake.name = side < 0 ? 'IntakeL' : 'IntakeR';
-    intake.rotation.set(Math.PI / 2, 0, side < 0 ? Math.PI / 2 : -Math.PI / 2);
+    // Axis must stay longitudinal (Z): rotating about Z as well laid the
+    // half-cylinders across the fuselage as a transverse parasite bar.
+    intake.rotation.set(Math.PI / 2, 0, side < 0 ? Math.PI : 0);
     intake.position.set(side * 0.66, -0.1, 0.55);
     intake.castShadow = intake.receiveShadow = true;
     body.add(intake);
@@ -222,6 +224,88 @@ export async function assemble({
   );
   seat.position.set(0, 0.38, -3.1);
   deck.add(seat);
+  // Procedural Mirage-style cockpit (original geometry, no downloaded
+  // asset): glareshield, HUD, instrument panel with screens and gauges,
+  // side consoles, stick and throttle, canopy frame and nose ahead.
+  const panelMat = material('CockpitPanel', 0x20262c, 0.2, 0.72);
+  const consoleMat = material('CockpitConsole', 0x2b333b, 0.2, 0.68);
+  const screenMat = new THREE.MeshBasicMaterial({ color: 0x12333a });
+  screenMat.name = 'CockpitScreen';
+  const hudMat = new THREE.MeshBasicMaterial({
+    color: 0x7fd8c9,
+    transparent: true,
+    opacity: 0.22,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  hudMat.name = 'CockpitHudGlass';
+  const addBox = (
+    name: string,
+    size: readonly [number, number, number],
+    pos: readonly [number, number, number],
+    mat: THREE.Material,
+    rotX = 0,
+  ) => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(size[0], size[1], size[2]), mat);
+    mesh.name = name;
+    mesh.position.set(pos[0], pos[1], pos[2]);
+    mesh.rotation.x = rotX;
+    deck.add(mesh);
+    return mesh;
+  };
+  addBox('CockpitGlareshield', [0.86, 0.09, 0.62], [0, 0.86, -3.95], panelMat, -0.1);
+  addBox('CockpitPanel', [0.82, 0.62, 0.1], [0, 0.52, -3.98], panelMat, 0.16);
+  addBox('CockpitScreenL', [0.24, 0.2, 0.02], [-0.24, 0.62, -3.91], screenMat, 0.16);
+  addBox('CockpitScreenR', [0.24, 0.2, 0.02], [0.24, 0.62, -3.91], screenMat, 0.16);
+  addBox('CockpitScreenC', [0.2, 0.24, 0.02], [0, 0.4, -3.9], screenMat, 0.16);
+  for (const [gx, gy] of [
+    [-0.3, 0.36],
+    [-0.12, 0.36],
+    [0.12, 0.36],
+    [0.3, 0.36],
+    [0, 0.68],
+  ] as const) {
+    const gauge = new THREE.Mesh(new THREE.CircleGeometry(0.055, 20), screenMat);
+    gauge.name = 'CockpitGauge';
+    gauge.position.set(gx, gy, -3.9);
+    gauge.rotation.x = 0.16;
+    deck.add(gauge);
+  }
+  const hudGlass = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.3), hudMat);
+  hudGlass.name = 'CockpitHud';
+  hudGlass.position.set(0, 1.08, -4.08);
+  hudGlass.rotation.x = -0.12;
+  deck.add(hudGlass);
+  addBox('CockpitHudFrameTop', [0.38, 0.03, 0.03], [0, 1.24, -4.1], panelMat);
+  addBox('CockpitHudFrameL', [0.03, 0.32, 0.03], [-0.18, 1.08, -4.08], panelMat);
+  addBox('CockpitHudFrameR', [0.03, 0.32, 0.03], [0.18, 1.08, -4.08], panelMat);
+  addBox('CockpitConsoleL', [0.2, 0.16, 1.15], [-0.46, 0.42, -3.35], consoleMat);
+  addBox('CockpitConsoleR', [0.2, 0.16, 1.15], [0.46, 0.42, -3.35], consoleMat);
+  addBox('CockpitThrottle', [0.07, 0.16, 0.22], [-0.46, 0.56, -3.55], panelMat, -0.35);
+  const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.035, 0.42, 10), panelMat);
+  stick.name = 'CockpitStick';
+  stick.position.set(0, 0.42, -3.45);
+  stick.rotation.x = 0.22;
+  deck.add(stick);
+  addBox('CockpitStickGrip', [0.07, 0.16, 0.09], [0, 0.64, -3.5], panelMat, 0.22);
+  for (const side of [-1, 1] as const) {
+    const arch = addBox(
+      side < 0 ? 'CanopyFrameL' : 'CanopyFrameR',
+      [0.045, 0.72, 0.06],
+      [side * 0.36, 0.82, -4.28],
+      panelMat,
+      0.5,
+    );
+    arch.rotation.z = side * -0.28;
+  }
+  addBox('CanopyFrameTop', [0.72, 0.045, 0.06], [0, 1.14, -4.42], panelMat, 0.5);
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.34, 2.6, 16), skin);
+  nose.name = 'CockpitNose';
+  nose.rotation.x = -Math.PI / 2;
+  nose.scale.set(1, 1, 0.72);
+  nose.position.set(0, 0.28, -5.55);
+  deck.add(nose);
+
   const eye = new THREE.Object3D();
   eye.name = 'Pilot_Eye_Anchor';
   eye.position.set(0, 1.02, -3.15);

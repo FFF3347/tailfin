@@ -64,10 +64,16 @@ export default function FlightDeck({ launch }: { launch?: LaunchSelection | unde
     state: 'off',
     volume: params.radioVolume,
   });
-  const [nav, setNav] = useState<NavigationStatusEvent>(() => ({
-    ...resolveInitialLocationMeta(params.region),
-    isNavigating: false,
-  }));
+  const [nav, setNav] = useState<NavigationStatusEvent>(() =>
+    initialLocation
+      ? {
+          activeLocationId: initialLocation.id,
+          locationLabel: initialLocation.name,
+          locationTag: initialLocation.subtitle,
+          isNavigating: false,
+        }
+      : { ...resolveInitialLocationMeta(params.region), isNavigating: false },
+  );
   const [toast, setToast] = useState<FlightNotice | null>(null);
   const timer = useRef<number | undefined>(undefined);
   const notify = useCallback((value: FlightNotice) => {
