@@ -38,7 +38,7 @@ export function resolveTileRuntimeBudget(input: {
   return compactTouch
     ? // Fewer parallel decodes and smaller decoded caches on compact touch
       // screens: tile uploads are the main frame-time spike source on iPhone.
-      { maxConcurrentRequests: 5, demCacheEntries: 320, colorCacheEntries: 1280 }
+      { maxConcurrentRequests: 3, demCacheEntries: 320, colorCacheEntries: 1280 }
     : {
         maxConcurrentRequests: MAX_CONCURRENT_REQUESTS,
         demCacheEntries: DEM_CACHE_MAX_ENTRIES,

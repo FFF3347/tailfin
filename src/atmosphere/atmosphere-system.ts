@@ -75,8 +75,23 @@ export function createAtmosphereClouds(
   const initSpawn = REGION_SPAWNS[initRegion];
   const initAltMeters = initialParams.targetAltitudeMeters ?? DEFAULT_CRUISE_ALT_M;
 
-  const noise3DTexture = disposables.track(createCloudNoise3DTexture());
-  const detail3DTexture = disposables.track(createCloudDetail3DTexture());
+  // Apple mobile renders the lightweight instanced clouds only. Allocating
+  // the volumetric noise/detail 3D textures and voxel cascades anyway cost
+  // tens of MB of GPU/CPU memory plus heavy shader compiles in the terrain
+  // and ocean materials — the white-screen tab kill a few seconds in.
+  // Dummy 1^3 textures keep the uniform shape without the allocation.
+  const dummy3D = () => {
+    const tex = new THREE.Data3DTexture(new Uint8Array(4), 1, 1, 1);
+    tex.format = THREE.RGBAFormat;
+    tex.needsUpdate = true;
+    return disposables.track(tex);
+  };
+  const noise3DTexture = lightweightCloudLayer
+    ? dummy3D()
+    : disposables.track(createCloudNoise3DTexture());
+  const detail3DTexture = lightweightCloudLayer
+    ? dummy3D()
+    : disposables.track(createCloudDetail3DTexture());
   const weatherMap = createWeatherMapTexture();
   disposables.track(weatherMap.texture);
 
@@ -111,7 +126,19 @@ export function createAtmosphereClouds(
     detail3DTexture,
   });
 
-  const volume = createCloudVolume(uniforms, isAppleMobileDevice());
+  const volume = lightweightCloudLayer
+    ? {
+        // No voxel cascades on Apple mobile: full sunlight, sky reflection.
+        surfaceLight: () => float(1),
+        reflection: (
+          _origin: THREE.Node<'vec3'>,
+          _rd: THREE.Node<'vec3'>,
+          clear: THREE.Node<'vec3'>,
+        ) => clear,
+        update: () => {},
+        dispose: () => {},
+      } as unknown as ReturnType<typeof createCloudVolume>
+    : createCloudVolume(uniforms, isAppleMobileDevice());
   disposables.add(() => volume.dispose());
   const evalSkyRadiance = createSkyRadianceEval(uniforms);
   const rig = createAtmosphereLightingRig({

@@ -1,4 +1,5 @@
 import { airframeLayers, dropletTexture } from './airframe';
+import { getAudioContextCtor, primedAudioContext } from './audio-unlock';
 import type { AirframeMix } from './listener-mix';
 import type { FlightTelemetry } from '@/contracts';
 
@@ -7,15 +8,6 @@ export const PARAM_UPDATE_INTERVAL_SEC = 0.045;
 
 function clamp(v: number, min: number, max: number): number {
   return v < min ? min : v > max ? max : v;
-}
-
-function getAudioContextCtor(): typeof AudioContext | null {
-  if (typeof window === 'undefined') return null;
-  const win = window as unknown as {
-    AudioContext?: typeof AudioContext;
-    webkitAudioContext?: typeof AudioContext;
-  };
-  return win.AudioContext ?? win.webkitAudioContext ?? null;
 }
 
 function createSeamlessNoiseBuffer(
@@ -127,8 +119,11 @@ export function prepareEngineAudio() {
   if (!AudioCtor) return null;
   let ctx: AudioContext | undefined;
   try {
-    ctx = new AudioCtor();
-    if (ctx.state === 'running') void ctx.suspend().catch(() => {});
+    // Reuse the gesture-primed context when the menu already unlocked it;
+    // suspending it would put us back to needing another tap.
+    ctx = primedAudioContext() ?? new AudioCtor();
+    if (ctx.state === 'running' && !primedAudioContext())
+      void ctx.suspend().catch(() => {});
     return {
       ctx,
       pinkBuffer: createSeamlessNoiseBuffer(ctx, 10, 'pink'),
@@ -490,5 +485,6 @@ export function disposeAudioGraph(g: AudioGraph): void {
   } catch {
     // Ignore disconnect errors
   }
-  void g.ctx.close().catch(() => {});
+  // Keep the gesture-primed shared context alive for the next flight.
+  if (g.ctx !== primedAudioContext()) void g.ctx.close().catch(() => {});
 }
