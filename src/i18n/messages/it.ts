@@ -73,6 +73,7 @@ export const messages = {
     photograph: 'Scatta foto',
   },
   tabs: {
+    depart: 'Partenza',
     atlas: 'Atlante mondiale',
     hangar: 'Velivoli',
     flight: 'Volo',
@@ -82,6 +83,7 @@ export const messages = {
     album: 'Album',
   },
   compact: {
+    depart: 'Partenza',
     atlas: 'Mappa',
     hangar: 'Flotta',
     flight: 'Volo',

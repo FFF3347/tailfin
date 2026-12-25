@@ -225,17 +225,31 @@ export async function createFlight(
     ),
   );
 
-  const renderPipeline = createFlightPipeline(ctx, atmosphere, {
-    temporalEffects: !appleMobileRenderPath && !cloudVisualTest,
-  });
-  const quality = createFlightQuality((status, budget) => {
-    terrain.setCityBudget(
-      status.level === 'performance' ? 0 : status.level === 'balanced' ? 7 : 13,
-    );
-    atmosphere.setCloudBudget(budget.clouds);
-    viewportControls.setRenderBudget(budget.screen);
-    callbacks?.onQuality?.(status);
-  }, callbacks?.initialQuality);
+  // Do not allocate the post-processing/cloud-composite render targets on
+  // Apple mobile while those passes are disabled: unused GPU memory is
+  // exactly what gets the Safari tab killed on iPhone.
+  const renderPipeline =
+    appleMobileRenderPath && !cloudVisualTest
+      ? null
+      : createFlightPipeline(ctx, atmosphere, {
+          temporalEffects: !appleMobileRenderPath && !cloudVisualTest,
+        });
+  const quality = createFlightQuality(
+    (status, budget) => {
+      terrain.setCityBudget(
+        status.level === 'performance' ? 0 : status.level === 'balanced' ? 7 : 13,
+      );
+      atmosphere.setCloudBudget(budget.clouds);
+      viewportControls.setRenderBudget(budget.screen);
+      callbacks?.onQuality?.(status);
+    },
+    callbacks?.initialQuality,
+    {
+      // Auto quality must never climb back to high/ultra on iPhone: the
+      // memory and frame-time cost is what kills the Safari tab.
+      maxAutoLevel: appleMobileRenderPath ? 'balanced' : undefined,
+    },
+  );
   let strikes = 0;
   let telemetryNotifyAccum = 0;
   let lastReportedTileCount = -1;
@@ -435,7 +449,7 @@ export async function createFlight(
   // RenderPipeline can fail silently (black output without throwing), which bypasses
   // the exception-based fallback below while leaving the HUD and audio operational.
   // Re-enable optional GPU passes only after the base scene is visibly rendering.
-  let cityLightingEnabled = true;
+  let cityLightingEnabled = !appleMobileRenderPath;
   let cloudPassEnabled = cloudVisualTest;
   let postPipelineEnabled = cloudVisualTest;
   // A transient direct-render exception must not permanently disable the only
@@ -464,7 +478,7 @@ export async function createFlight(
         reportRenderFallback('volumetric cloud pass', error);
       }
     }
-    if (postPipelineEnabled) {
+    if (postPipelineEnabled && renderPipeline) {
       try {
         renderPipeline.render();
         return;
@@ -501,7 +515,7 @@ export async function createFlight(
   if (!disposables.isDisposed) {
     render();
     try {
-      fleet.action?.prepare?.(renderPipeline.drawOffscreen);
+      if (renderPipeline) fleet.action?.prepare?.(renderPipeline.drawOffscreen);
     } catch (error) {
       reportRenderFallback('fleet action preparation', error);
     }
@@ -546,7 +560,7 @@ export async function createFlight(
       shutter.present(atmosphere.getLightningFlashIntensity());
     },
     resize: (width, height, dpr) => {
-      renderPipeline.resize(width, height, dpr);
+      renderPipeline?.resize(width, height, dpr);
       atmosphere.resetTemporalHistory?.();
       stepSimulation(0, state.lastElapsed);
     },
@@ -562,7 +576,7 @@ export async function createFlight(
     callbacks?.onParamsSync?.({ aircraft: id, cameraMode: params.cameraMode });
     atmosphere.resetTemporalHistory?.();
     stepSimulation(0, state.lastElapsed);
-    fleet.action?.prepare?.(renderPipeline.drawOffscreen);
+    if (renderPipeline) fleet.action?.prepare?.(renderPipeline.drawOffscreen);
     callbacks?.onTelemetry?.({ ...state.lastTelemetry });
   }
   const setReducedFlashes = (reduceFlashes: boolean) => {

@@ -8,7 +8,7 @@ Tailfin uses Three.js WebGPU and requires a browser with WebGPU enabled and a wo
 
 Support on iOS/iPadOS is experimental and is not currently considered reliable. A known startup failure can return the user to the flight menu on the first attempt and produce a Safari page error on a subsequent attempt. This has been observed even though the same device ran earlier Tailfin builds.
 
-The Apple-mobile compatibility path skips the eager Three.js `renderer.compileAsync()` scene precompile. This avoids one known class of WebGPU startup stalls, but it does not simplify the live render pipeline or guarantee that the device has enough GPU memory for the scene. The first visible frame still needs to compile and execute the terrain, aircraft, cloud composite, city lighting and post-processing resources. The exact cause of the remaining iOS failure is under investigation.
+The Apple-mobile compatibility path skips the eager Three.js `renderer.compileAsync()` scene precompile, starts on the performance quality preset with a bounded pixel budget, disables the city-lighting pass at startup, does not allocate the post-processing/cloud-composite render targets while those passes are off, uses a 1024 shadow map, and recreates the engine at most once after a graphics-device loss. This reduces GPU memory pressure — the likely cause of Safari killing and reloading the tab — but does not guarantee that every device has enough GPU memory for the scene. The exact cause of any remaining iOS failure is under investigation.
 
 ### When reporting a failure
 

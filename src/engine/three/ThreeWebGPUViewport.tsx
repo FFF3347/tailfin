@@ -137,7 +137,7 @@ export function ThreeWebGPUViewport({
     const appleMobile = isAppleMobileDevice();
     if (appleMobile) {
       // Apply the mobile pixel cap before renderer allocation, not after scene setup.
-      viewportControls.setRenderBudget({ pixels: 900_000, minDpr: 0.7, maxDpr: 0.85 });
+      viewportControls.setRenderBudget({ pixels: 650_000, minDpr: 0.6, maxDpr: 0.75 });
     }
 
     const width = Math.max(container.clientWidth, 1);
@@ -218,7 +218,9 @@ export function ThreeWebGPUViewport({
           cancelAnimationFrame(rafId);
           const reason = details.message || 'Graphics device lost';
           console.error('[ThreeWebGPUViewport] WebGPU device lost:', reason, details);
-          if (recoveryAttempt < 2) {
+          // One recreation only on Apple mobile: repeated rebuilds reload terrain
+          // and aircraft and can push an already memory-starved tab over the edge.
+          if (recoveryAttempt < (isAppleMobileDevice() ? 1 : 2)) {
             setRecoveryMessage(`Périphérique graphique perdu (${reason}). Recréation du moteur…`);
             setRecoveryAttempt((attempt) => attempt + 1);
           } else {

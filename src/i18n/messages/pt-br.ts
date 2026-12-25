@@ -73,6 +73,7 @@ export const messages = {
     photograph: 'Tirar foto',
   },
   tabs: {
+    depart: 'Partida',
     atlas: 'Atlas mundial',
     hangar: 'Aeronaves',
     flight: 'Voo',
@@ -82,6 +83,7 @@ export const messages = {
     album: 'Álbum',
   },
   compact: {
+    depart: 'Partida',
     atlas: 'Mapa',
     hangar: 'Frota',
     flight: 'Voo',

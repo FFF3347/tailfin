@@ -390,3 +390,84 @@
   height: auto;
   max-height: 360px;
 }
+
+/* Single start menu: aircraft, conditions and departure choice. */
+.tf-launch-flight label {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+  color: #9eb3bd;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.tf-launch-flight select {
+  min-height: 52px;
+  width: 100%;
+  border: 1px solid rgba(142, 180, 195, 0.35);
+  border-radius: 12px;
+  background: #0d2033;
+  color: #f3f6f7;
+  font-size: 16px;
+  padding: 0 14px;
+}
+.tf-launch-aircraft {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 12px;
+}
+.tf-launch-aircraft svg {
+  width: 64px;
+  height: 96px;
+  flex: 0 0 auto;
+}
+.tf-launch-aircraft-badge {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 96px;
+  flex: 0 0 auto;
+  border: 1px solid rgba(233, 174, 114, 0.5);
+  border-radius: 12px;
+  color: #e9ae72;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+.tf-launch-departure {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+}
+.tf-launch-departure button {
+  min-height: 56px;
+  justify-content: flex-start;
+  text-align: left;
+  white-space: normal;
+}
+.tf-launch-departure small {
+  display: block;
+  margin-top: 2px;
+  opacity: 0.78;
+}
+.tf-launch-departure .is-selected {
+  outline: 2px solid #e9ae72;
+  outline-offset: 1px;
+}
+
+/* Départ section inside the unified menu (preflight and in flight). */
+.tf-launch-panel {
+  padding-bottom: 28px;
+}
+.tf-launch-panel .tf-launch-intro {
+  padding: 4px 0 22px;
+}
+.tf-launch-panel .tf-launch-intro h1 {
+  font-size: clamp(26px, 3.4vw, 42px);
+}
+@media (max-height: 560px) {
+  .tf-launch-panel .tf-launch-intro {
+    display: none;
+  }
+}

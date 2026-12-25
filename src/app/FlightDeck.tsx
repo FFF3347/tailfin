@@ -24,7 +24,8 @@ import type {
 import type { FlightNotice } from '@/ui/FlightToast';
 import { FlightHub, LoadingFlight } from '@/ui/FlightHub';
 import { preferences } from '@/platform/storage/preferences';
-import type { LaunchLocation } from '@/navigation/france-launch';
+import type { LaunchSelection } from '@/ui/LaunchScreen';
+import { START_ALTITUDE_M } from '@/navigation/france-launch';
 
 function flyOver(handle: FlightRuntime, site: ReturnType<typeof findLandmarkById>, lens?: 6 | 7) {
   if (!site) return;
@@ -32,15 +33,17 @@ function flyOver(handle: FlightRuntime, site: ReturnType<typeof findLandmarkById
   if (lens) handle.setShot(lens);
 }
 
-export default function FlightDeck({
-  initialLocation,
-}: {
-  initialLocation?: LaunchLocation | undefined;
-}) {
+export default function FlightDeck({ launch }: { launch?: LaunchSelection | undefined }) {
+  const initialLocation = launch?.location;
   const { viewportControls } = useFlightContext();
   const [shared] = useState(() => sharedFlyby(location));
   const [params] = useState<FlightSettings>(() => ({
     ...DEFAULT_FLIGHT_SETTINGS,
+    ...(launch && {
+      aircraft: launch.aircraft,
+      weather: launch.weather,
+      targetAltitudeMeters: START_ALTITUDE_M,
+    }),
     ...(shared?.kind === 'view' && { aircraft: shared.frame.aircraft }),
     turnResponse: preferences.turnResponse.read(),
     autoLevel: preferences.autoLevel.read(),
@@ -132,7 +135,8 @@ export default function FlightDeck({
           onCockpitToast: notify,
           onNavigationState: setNav,
           // Start iPhone/iPad on the safest preset before the first live frame.
-          initialQuality: isAppleMobileDevice() ? 'performance' : preferences.quality.read(),
+          initialQuality:
+            launch?.quality ?? (isAppleMobileDevice() ? 'performance' : preferences.quality.read()),
           onQuality: setQuality,
           onRadioState: setRadio,
         },
@@ -164,17 +168,6 @@ export default function FlightDeck({
           }
         }
         if (ctx.disposables.isDisposed) return handle.controller;
-        if (initialLocation) {
-          handle.teleportToLocation({
-            id: initialLocation.id,
-            lat: initialLocation.lat,
-            lon: initialLocation.lon,
-            label: initialLocation.name,
-            regionTag: initialLocation.subtitle,
-            headingDeg: initialLocation.headingDeg,
-            recommendedAltM: initialLocation.recommendedAltM,
-          });
-        }
         handleRef.current = handle;
         setReady(handle);
       }

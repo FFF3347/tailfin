@@ -70,6 +70,7 @@ export const messages = {
     photograph: '拍照',
   },
   tabs: {
+    depart: '出发',
     atlas: '世界地图',
     hangar: '机库',
     flight: '飞行',
@@ -79,6 +80,7 @@ export const messages = {
     album: '相册',
   },
   compact: {
+    depart: '出发',
     atlas: '地图',
     hangar: '机库',
     flight: '飞行',

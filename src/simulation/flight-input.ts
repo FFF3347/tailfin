@@ -7,6 +7,11 @@ import { type GamepadFlightAxes, type GamepadState, readGamepadState } from './g
 import type { MotionControls } from './flight-model';
 
 let touchAxes: GamepadFlightAxes = { rollAxis: 0, pitchAxis: 0, rudderAxis: 0, throttleAxis: 0 };
+let touchLevel = false;
+
+export function setTouchLevel(level: boolean): void {
+  touchLevel = level;
+}
 
 export function setTouchFlightAxes(axes: Partial<GamepadFlightAxes>): void {
   touchAxes = {
@@ -19,6 +24,7 @@ export function setTouchFlightAxes(axes: Partial<GamepadFlightAxes>): void {
 
 export function resetTouchFlightAxes(): void {
   setTouchFlightAxes({ rollAxis: 0, pitchAxis: 0, rudderAxis: 0, throttleAxis: 0 });
+  touchLevel = false;
 }
 
 const NO_GAMEPAD_STATE: GamepadState = {
@@ -59,7 +65,7 @@ export function readManualFlightAxes(
   gamepad?: GamepadFlightAxes | null,
 ): MotionControls {
   return {
-    level: keysDown.has(keys.level),
+    level: keysDown.has(keys.level) || touchLevel,
     rollAxis: clamp(
       held(keysDown, keys.right) -
         held(keysDown, keys.left) +
@@ -141,67 +147,6 @@ export function bindFlightInputListeners(params: {
   const pending = new Set<string>();
   let previous: GamepadState | null = null;
   let blurred = false;
-
-  // Visible on touch devices: directional flight controls, throttle and rudder.
-  // They feed the same key-state path as the physical keyboard.
-  let touchControls: HTMLDivElement | null = null;
-  if (
-    typeof navigator !== 'undefined' &&
-    (navigator.maxTouchPoints > 0 || 'ontouchstart' in window)
-  ) {
-    const host = domElement.parentElement;
-    if (host) {
-      touchControls = document.createElement('div');
-      touchControls.className = 'tf-touch-controls';
-      touchControls.setAttribute('aria-label', 'Touch flight controls');
-      touchControls.innerHTML = `
-        <div class="tf-touch-stick" role="group" aria-label="Flight direction">
-          <button type="button" data-flight-key="ArrowUp" aria-label="Pitch up">▲</button>
-          <button type="button" data-flight-key="ArrowLeft" aria-label="Bank left">◀</button>
-          <button type="button" data-flight-key="ArrowDown" aria-label="Pitch down">▼</button>
-          <button type="button" data-flight-key="ArrowRight" aria-label="Bank right">▶</button>
-        </div>
-        <div class="tf-touch-aux" role="group" aria-label="Engine and rudder">
-          <div class="tf-touch-pair">
-            <button type="button" data-flight-key="Equal" aria-label="Increase throttle">＋</button>
-            <button type="button" data-flight-key="Minus" aria-label="Decrease throttle">－</button>
-          </div>
-          <div class="tf-touch-pair">
-            <button type="button" data-flight-key="KeyQ" aria-label="Rudder left">↶</button>
-            <button type="button" data-flight-key="KeyE" aria-label="Rudder right">↷</button>
-          </div>
-          <button type="button" class="tf-touch-level" data-flight-key="KeyL" aria-label="Level aircraft">LEVEL</button>
-        </div>`;
-      host.appendChild(touchControls);
-      const releaseTouchKey = (event: Event) => {
-        const button = event.currentTarget as HTMLButtonElement | null;
-        const code = button?.getAttribute('data-flight-key');
-        if (code) keysDown.delete(code);
-        event.preventDefault();
-        event.stopPropagation();
-      };
-      for (const button of touchControls.querySelectorAll<HTMLButtonElement>('[data-flight-key]')) {
-        button.addEventListener('pointerdown', (event) => {
-          if (!acceptsInput() || isPaused()) return;
-          event.preventDefault();
-          event.stopPropagation();
-          const code = button.getAttribute('data-flight-key');
-          if (!code) return;
-          keysDown.add(code);
-          pending.add(code);
-          try {
-            button.setPointerCapture(event.pointerId);
-          } catch {
-            // Ignore synthetic pointer events.
-          }
-        });
-        button.addEventListener('pointerup', releaseTouchKey);
-        button.addEventListener('pointercancel', releaseTouchKey);
-        button.addEventListener('lostpointercapture', releaseTouchKey);
-        button.addEventListener('contextmenu', (event) => event.preventDefault());
-      }
-    }
-  }
 
   // A press and release can both arrive between two rendered frames.
   const sampleKeys = (dt: number): ReadonlySet<string> => {
@@ -351,7 +296,6 @@ export function bindFlightInputListeners(params: {
     clear,
     dispose: () => {
       clear();
-      touchControls?.remove();
       window.removeEventListener('focus', onWindowFocus);
       window.removeEventListener('focusin', onFocus);
       window.removeEventListener('keydown', onKeyDown);

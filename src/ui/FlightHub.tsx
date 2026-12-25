@@ -171,15 +171,17 @@ function Instruments({ params, telemetry: f }: OptionProps) {
         {f.msaActive ? t('hud.terrain') : params.autopilot ? 'AP' : t('flight.manual')}
       </span>
       {/* Fork addition: show live Mach number and the subsonic/supersonic state on the Mirage 2000. */}
-      {params.aircraft === 'mirage-2000' && (() => {
-        const speedOfSoundKt = Math.sqrt(1.4 * 287.05 * Math.max(180, f.oatC + 273.15)) * 1.943844;
-        const mach = f.tasKt / speedOfSoundKt;
-        return (
-          <span className="tf-pill tf-mach" aria-live="polite">
-            M {mach.toFixed(2)} · {mach >= 1 ? 'SUPERSONIQUE' : 'SUBSONIQUE'}
-          </span>
-        );
-      })()}
+      {params.aircraft === 'mirage-2000' &&
+        (() => {
+          const speedOfSoundKt =
+            Math.sqrt(1.4 * 287.05 * Math.max(180, f.oatC + 273.15)) * 1.943844;
+          const mach = f.tasKt / speedOfSoundKt;
+          return (
+            <span className="tf-pill tf-mach" aria-live="polite">
+              M {mach.toFixed(2)} · {mach >= 1 ? 'SUPERSONIQUE' : 'SUBSONIQUE'}
+            </span>
+          );
+        })()}
     </aside>
   );
 }
@@ -212,8 +214,7 @@ export function FlightHub(props: HubProps) {
   const { handle, params, quality, radio, nav, toast, notify } = props;
   const { chrome, viewportControls } = useFlightContext();
   const vp = useViewportControls(viewportControls);
-  const [page, setPage] = useState<Page>('atlas');
-  const initialMenuOpened = useRef(false);
+  const [page, setPage] = useState<Page>('depart');
   const [version, setVersion] = useState(0);
   const photographing = useRef(false);
   const [armed, setArmed] = useState(false);
@@ -282,11 +283,8 @@ export function FlightHub(props: HubProps) {
       window.cancelAnimationFrame(frame);
     };
   }, [chrome]);
-  useEffect(() => {
-    if (!chrome || initialMenuOpened.current) return;
-    initialMenuOpened.current = true;
-    chrome.setControlsOpen(true);
-  }, [chrome]);
+  // Begin directly in flight. The unified menu (button, Esc, START) is the
+  // same menu as before takeoff, Départ section included.
   const toggleFlash = useCallback(() => {
     if (!flashEnabled) {
       notify({

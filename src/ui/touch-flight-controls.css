@@ -14,6 +14,28 @@
     pointer-events: none;
   }
 
+  .tf-touch-level {
+    align-self: end;
+    margin-bottom: 6px;
+    padding: 10px 14px;
+    border: 1px solid rgb(180 218 255 / 48%);
+    border-radius: 999px;
+    color: rgb(228 241 255 / 92%);
+    background: rgb(6 18 31 / 55%);
+    backdrop-filter: blur(5px);
+    font: 700 10px / 1 system-ui, sans-serif;
+    letter-spacing: 0.14em;
+    touch-action: none;
+    pointer-events: auto;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .tf-touch-level:active {
+    color: #17212b;
+    background: var(--tf-accent, #ffca84);
+  }
+
   .tf-virtual-stick {
     position: relative;
     width: clamp(112px, 29vw, 150px);
@@ -75,11 +97,21 @@
   }
 
   .tf-hotspot {
-    top: max(10px, env(safe-area-inset-top));
+    top: max(8px, env(safe-area-inset-top));
+    right: max(8px, env(safe-area-inset-right));
   }
 
-  .tf-hud {
-    top: max(64px, calc(env(safe-area-inset-top) + 56px));
+  /* Fixed HUD anchor on touch devices: one strip under the top buttons,
+     clear of the bottom-corner sticks in portrait and landscape. The
+     explicit bottom:auto prevents the desktop bottom anchor from stretching
+     the strip between top and bottom. */
+  .tf-ui .tf-hud {
+    top: max(58px, calc(env(safe-area-inset-top) + 50px));
+    bottom: auto;
+    left: 50%;
+    transform: translateX(-50%);
+    width: calc(100vw - 16px);
+    max-width: 720px;
   }
 }
 

@@ -21,8 +21,11 @@ export interface QualityStatus {
 
 export const FLIGHT_BUDGETS: Record<DetailLevel, FlightBudget> = {
   performance: {
-    screen: { pixels: 900_000, minDpr: 0.7, maxDpr: 0.85 },
-    clouds: { scale: 0.35, raw: 512, resolve: 1024 },
+    // iPhone field report: ~20 fps at the previous 900k-pixel budget.
+    // Fewer shaded pixels and a smaller cloud resolve are the cheapest
+    // safe wins; terrain, aircraft and HUD stay identical.
+    screen: { pixels: 650_000, minDpr: 0.6, maxDpr: 0.75 },
+    clouds: { scale: 0.28, raw: 384, resolve: 768 },
   },
   balanced: {
     screen: { pixels: 2_332_800, minDpr: 1, maxDpr: 1.5 },
@@ -43,9 +46,13 @@ export const isQualityMode = (q: unknown): q is QualityMode =>
 export function createFlightQuality(
   apply: (status: QualityStatus, budget: FlightBudget) => void,
   initial: QualityMode = 'auto',
+  options?: { readonly maxAutoLevel?: DetailLevel | undefined },
 ) {
+  const maxAutoIndex = options?.maxAutoLevel
+    ? QUALITY_LEVELS.indexOf(options.maxAutoLevel)
+    : QUALITY_LEVELS.length - 1;
   let mode = initial;
-  let level: DetailLevel = mode === 'auto' ? 'high' : mode;
+  let level: DetailLevel = mode === 'auto' ? QUALITY_LEVELS[Math.min(2, maxAutoIndex)]! : mode;
   let measuredMs: number | null = null;
   const frames: number[] = [];
   let settleMs = 3800,
@@ -80,7 +87,7 @@ export function createFlightQuality(
       overload = measuredMs > 32 ? overload + 1 : 0;
       headroom = measuredMs < (level === 'high' ? 13.9 : 18.1) ? headroom + 1 : 0;
       const index = QUALITY_LEVELS.indexOf(level);
-      const up = QUALITY_LEVELS[index + 1],
+      const up = index < maxAutoIndex ? QUALITY_LEVELS[index + 1] : undefined,
         down = QUALITY_LEVELS[index - 1];
       if (down && (overload >= 2 || measuredMs > 47)) {
         failedUpgrade = level;

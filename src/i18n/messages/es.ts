@@ -73,6 +73,7 @@ export const messages = {
     photograph: 'Tomar foto',
   },
   tabs: {
+    depart: 'Salida',
     atlas: 'Atlas mundial',
     hangar: 'Aeronaves',
     flight: 'Vuelo',
@@ -82,6 +83,7 @@ export const messages = {
     album: 'Álbum',
   },
   compact: {
+    depart: 'Salida',
     atlas: 'Mapa',
     hangar: 'Flota',
     flight: 'Vuelo',

@@ -70,6 +70,7 @@ export const messages = {
     photograph: 'Photograph',
   },
   tabs: {
+    depart: 'Departure',
     atlas: 'World atlas',
     hangar: 'Aircraft',
     flight: 'Flight',
@@ -79,6 +80,7 @@ export const messages = {
     album: 'Album',
   },
   compact: {
+    depart: 'Depart',
     atlas: 'Atlas',
     hangar: 'Fleet',
     flight: 'Flight',

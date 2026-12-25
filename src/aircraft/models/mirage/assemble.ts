@@ -2,18 +2,27 @@ import * as THREE from 'three/webgpu';
 import { airlinerRig } from '../a350/paint';
 import type { Airframe, AssemblyContext } from '../../runtime';
 
+/**
+ * Mirage 2000 reference dimensions (metres). The procedural model, the hangar
+ * preview framing and the start-menu silhouette all share these proportions:
+ * length 14.36 m, wingspan 9.13 m, low delta wing, lateral semicircular
+ * intakes, single fin. Forward is -Z, up is +Y.
+ */
+export const MIRAGE_DIMENSIONS = { lengthM: 14.36, spanM: 9.13 } as const;
+
 function material(name: string, color: number, metalness = 0.35, roughness = 0.42) {
   const value = new THREE.MeshStandardMaterial({ color, metalness, roughness });
   value.name = name;
   return value;
 }
 
-function addShape(
+/** Flat extruded plate from 2D points; gives wings/fin real thickness. */
+function plate(
   parent: THREE.Object3D,
   name: string,
   points: readonly (readonly [number, number])[],
+  thickness: number,
   mat: THREE.Material,
-  rotationX = Math.PI / 2,
 ) {
   const shape = new THREE.Shape();
   points.forEach(([x, y], index) => {
@@ -21,11 +30,12 @@ function addShape(
     else shape.lineTo(x, y);
   });
   shape.closePath();
-  const geometry = new THREE.ShapeGeometry(shape);
-  geometry.computeVertexNormals();
+  const geometry = new THREE.ExtrudeGeometry(shape, {
+    depth: thickness,
+    bevelEnabled: false,
+  });
   const mesh = new THREE.Mesh(geometry, mat);
   mesh.name = name;
-  mesh.rotation.x = rotationX;
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   parent.add(mesh);
@@ -46,11 +56,28 @@ function controlSurface(
   pivot.name = name;
   pivot.position.set(x, y, z);
   pivot.userData['hinge'] = name.startsWith('JetPitch') ? [1, 0, 0] : [0, 1, 0];
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(length, 0.075, width), mat);
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(length, 0.07, width), mat);
   mesh.castShadow = true;
   pivot.add(mesh);
   parent.add(pivot);
   return pivot;
+}
+
+function roundel(parent: THREE.Object3D, x: number, y: number, z: number, radius: number) {
+  const rings: ReadonlyArray<readonly [number, number]> = [
+    [1, 0x24457e],
+    [0.66, 0xf2f4f6],
+    [0.34, 0xc0392b],
+  ];
+  rings.forEach(([scale, color], index) => {
+    const disc = new THREE.Mesh(
+      new THREE.CircleGeometry(radius * scale, 24),
+      material('Roundel', color, 0.1, 0.6),
+    );
+    disc.rotation.x = -Math.PI / 2;
+    disc.position.set(x, y + index * 0.004, z);
+    parent.add(disc);
+  });
 }
 
 /** Lightweight procedural Mirage 2000 airframe; no external model download is required. */
@@ -69,92 +96,160 @@ export async function assemble({
   const skin = material('Skin', 0xb9c2ca, 0.62, 0.34);
   const wing = material('Wing', 0xaeb8c2, 0.58, 0.39);
   const fin = material('Fin', 0x7d8996, 0.58, 0.36);
-  wing.side = THREE.DoubleSide;
-  const dark = material('Engine', 0x252b31, 0.72, 0.3);
+  const dark = material('Engine', 0x1c2126, 0.72, 0.3);
   const glass = new THREE.MeshPhysicalMaterial({
     color: 0x24465d,
     metalness: 0.35,
     roughness: 0.12,
     transparent: true,
-    opacity: 0.68,
+    opacity: 0.72,
     clearcoat: 1,
   });
   glass.name = 'Glass';
 
-  // Single-engine fuselage, pointed nose and broad delta wing.
-  const fuselage = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.72, 12.2, 20, 1), skin);
+  // Fuselage as a lathed profile: pointed radome, slim waist, round tailpipe.
+  // Lathe station +Y becomes -Z (nose) after the rotation below.
+  const profile: ReadonlyArray<readonly [number, number]> = [
+    [0.5, -6.7],
+    [0.62, -5.6],
+    [0.7, -3.4],
+    [0.72, -0.6],
+    [0.68, 1.8],
+    [0.58, 3.6],
+    [0.46, 5.0],
+    [0.3, 6.1],
+    [0.13, 6.85],
+    [0.02, 7.18],
+  ];
+  const fuselage = new THREE.Mesh(
+    new THREE.LatheGeometry(
+      profile.map(([radius, station]) => new THREE.Vector2(radius, station)),
+      24,
+    ),
+    skin,
+  );
   fuselage.name = 'Fuselage';
   fuselage.rotation.x = -Math.PI / 2;
-  fuselage.position.z = -1.2;
+  fuselage.scale.set(0.94, 1.06, 1);
   fuselage.castShadow = fuselage.receiveShadow = true;
   body.add(fuselage);
 
-  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.47, 3.2, 20), skin);
-  nose.name = 'Radome';
-  nose.rotation.x = -Math.PI / 2;
-  nose.position.set(0, 0, -8.85);
-  nose.castShadow = true;
-  body.add(nose);
+  // Pitot probe on the radome tip.
+  const pitot = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.03, 0.85, 8), dark);
+  pitot.name = 'Pitot';
+  pitot.rotation.x = Math.PI / 2;
+  pitot.position.set(0, 0, -7.55);
+  body.add(pitot);
 
-  addShape(
+  // Low delta wing: span 9.13 m, root chord from z=-2.0 to z=5.9.
+  const halfSpan = MIRAGE_DIMENSIONS.spanM / 2;
+  const delta = plate(
     body,
     'DeltaWing',
-    [[0, -5.2], [-1.12, -2.6], [-7.05, 3.15], [-6.65, 4.65], [0, 2.15],
-      [6.65, 4.65], [7.05, 3.15], [1.12, -2.6]],
+    [
+      [0, -2.0],
+      [-halfSpan, 3.1],
+      [-halfSpan, 4.55],
+      [0, 5.9],
+      [halfSpan, 4.55],
+      [halfSpan, 3.1],
+    ],
+    0.14,
     wing,
   );
+  delta.rotation.x = Math.PI / 2;
+  delta.position.y = -0.24;
 
-  const finMesh = addShape(
+  // French roundels on the upper wing, as on the real aircraft.
+  roundel(body, -3.1, -0.225, 3.55, 0.52);
+  roundel(body, 3.1, -0.225, 3.55, 0.52);
+
+  // Semicircular lateral intakes with dark inlet faces and splitter plates.
+  for (const side of [-1, 1] as const) {
+    const intake = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.4, 0.47, 3.6, 18, 1, false, 0, Math.PI),
+      skin,
+    );
+    intake.name = side < 0 ? 'IntakeL' : 'IntakeR';
+    intake.rotation.set(Math.PI / 2, 0, side < 0 ? Math.PI / 2 : -Math.PI / 2);
+    intake.position.set(side * 0.66, -0.1, 0.55);
+    intake.castShadow = intake.receiveShadow = true;
+    body.add(intake);
+    const inlet = new THREE.Mesh(new THREE.CircleGeometry(0.38, 20), dark);
+    inlet.name = side < 0 ? 'InletL' : 'InletR';
+    inlet.scale.set(0.62, 1, 1);
+    inlet.position.set(side * 0.72, -0.1, -1.26);
+    inlet.rotation.y = Math.PI;
+    body.add(inlet);
+  }
+
+  // Single swept fin; shape X is -Z after the Y rotation, shape Y is height.
+  const finMesh = plate(
     body,
     'VerticalFin',
-    [[-1.6, 0], [1.65, 0], [0.35, 3.35]],
+    [
+      [-5.9, 0.35],
+      [-2.1, 0.45],
+      [-4.35, 2.75],
+      [-5.55, 2.75],
+    ],
+    0.11,
     fin,
-    Math.PI / 2,
   );
-  finMesh.rotation.set(0, Math.PI / 2, 0);
-  finMesh.position.set(0, 0.75, 2.5);
+  finMesh.rotation.y = Math.PI / 2;
+  finMesh.position.x = 0.055;
 
-  // The canopy and a simple cockpit are kept in a separate view group.
+  // Slim teardrop canopy and spine fairing behind it.
   const canopy = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), glass);
   canopy.name = 'Canopy';
-  canopy.scale.set(0.72, 0.76, 2.05);
-  canopy.position.set(0, 0.79, -3.55);
+  canopy.scale.set(0.4, 0.48, 1.32);
+  canopy.position.set(0, 0.58, -3.85);
   canopy.castShadow = true;
   body.add(canopy);
+  const spine = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.42, 3.4, 14), skin);
+  spine.name = 'Spine';
+  spine.rotation.x = Math.PI / 2;
+  spine.scale.set(0.8, 1, 0.72);
+  spine.position.set(0, 0.52, -0.7);
+  body.add(spine);
 
   const cockpitCanopy = canopy.clone();
   cockpitCanopy.scale.multiplyScalar(0.985);
   deck.add(cockpitCanopy);
   const seat = new THREE.Mesh(
-    new THREE.BoxGeometry(0.48, 0.78, 0.55),
+    new THREE.BoxGeometry(0.46, 0.76, 0.52),
     material('Cockpit', 0x252a30, 0.15, 0.78),
   );
-  seat.position.set(0, 0.45, -2.5);
+  seat.position.set(0, 0.38, -3.1);
   deck.add(seat);
   const eye = new THREE.Object3D();
   eye.name = 'Pilot_Eye_Anchor';
-  eye.position.set(0, 1.12, -2.48);
+  eye.position.set(0, 1.02, -3.15);
   deck.add(eye);
 
-  const exhaust = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.57, 1.15, 20), dark);
+  // Tailpipe with a dark nozzle interior.
+  const exhaust = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.52, 1.05, 20), dark);
   exhaust.name = 'Exhaust';
   exhaust.rotation.x = Math.PI / 2;
-  exhaust.position.set(0, 0, 5.2);
+  exhaust.position.set(0, 0, 6.68);
   body.add(exhaust);
+  const nozzle = new THREE.Mesh(new THREE.CircleGeometry(0.4, 20), material('Nozzle', 0x0b0e11));
+  nozzle.position.set(0, 0, 7.21);
+  body.add(nozzle);
 
-  // Movable elevons, flaps and rudder provide visible control-surface response.
+  // Elevons and flaps sit on the delta trailing edge, inside the real span.
   const control = material('ControlSurface', 0x8995a0, 0.52, 0.42);
-  controlSurface(body, 'JetRollL3', -4.25, 0.045, 3.45, 3.0, 0.72, control);
-  controlSurface(body, 'JetRollR3', 4.25, 0.045, 3.45, 3.0, 0.72, control);
-  controlSurface(body, 'JetFlapL1', -2.7, 0.035, 2.45, 2.1, 0.55, control);
-  controlSurface(body, 'JetFlapR1', 2.7, 0.035, 2.45, 2.1, 0.55, control);
-  controlSurface(body, 'JetPitchL', -0.55, 0.02, 3.55, 0.8, 0.55, control);
-  controlSurface(body, 'JetPitchR', 0.55, 0.02, 3.55, 0.8, 0.55, control);
+  controlSurface(body, 'JetRollL3', -3.35, -0.28, 4.42, 2.1, 0.62, control);
+  controlSurface(body, 'JetRollR3', 3.35, -0.28, 4.42, 2.1, 0.62, control);
+  controlSurface(body, 'JetFlapL1', -1.55, -0.28, 5.28, 1.7, 0.55, control);
+  controlSurface(body, 'JetFlapR1', 1.55, -0.28, 5.28, 1.7, 0.55, control);
+  controlSurface(body, 'JetPitchL', -0.5, -0.28, 5.72, 0.75, 0.5, control);
+  controlSurface(body, 'JetPitchR', 0.5, -0.28, 5.72, 0.75, 0.5, control);
   const rudder = new THREE.Group();
   rudder.name = 'JetYaw';
-  rudder.position.set(0, 1.35, 3.25);
+  rudder.position.set(0, 1.55, 5.45);
   rudder.userData['hinge'] = [0, 1, 0];
-  const rudderMesh = new THREE.Mesh(new THREE.BoxGeometry(0.09, 2.2, 0.72), control);
+  const rudderMesh = new THREE.Mesh(new THREE.BoxGeometry(0.09, 2.1, 0.66), control);
   rudderMesh.castShadow = true;
   rudder.add(rudderMesh);
   body.add(rudder);

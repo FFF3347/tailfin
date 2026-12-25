@@ -13,9 +13,9 @@ Conserver le moteur et les apports du projet original, tout en développant une 
 
 ## Personnalisations identifiées dans cette version
 
-- Expérience de lancement adaptée à la France : sélection cartographique, recherche de lieux et prise en compte des territoires ultramarins.
+- Expérience de lancement adaptée à la France : un seul menu de démarrage (carte, recherche de lieux, territoires ultramarins, avion, météo, qualité), départ à 1 500 m au-dessus du niveau de la mer — relevé automatiquement au-dessus du relief — avec proposition de départ au-dessus de l'aéroport le plus proche (données OurAirports embarquées). Le menu d'origine reste le menu en vol (bouton Menu, Échap, START manette) et ne s'ouvre plus automatiquement au lancement.
 - Améliorations de navigation dans les menus et des commandes à la manette, dont le bouton START des manettes Xbox pour ouvrir le menu commun.
-- Ajout du Mirage 2000 avec cellule procédurale dédiée, commandes de surfaces mobiles, profil de vol supersonique et indicateur Mach.
+- Ajout du Mirage 2000 avec cellule procédurale dédiée aux proportions réelles (14,36 m × 9,13 m, aile delta basse, entrées d'air latérales), aperçu cohérent entre menu, hangar et vol, commandes de surfaces mobiles, profil de vol supersonique et indicateur Mach.
 - Mise en place d'un cache persistant des ressources statiques pour améliorer les chargements répétés.
 - Préparation d'une distribution autonome sur GitHub Pages et d'une intégration dans GAME-DOCK.
 
