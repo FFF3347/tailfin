@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { bindFlightInputListeners, readManualFlightAxes } from '@/simulation/flight-input';
+import {
+  bindFlightInputListeners,
+  readManualFlightAxes,
+  resetTouchFlightAxes,
+  setTouchLevel,
+} from '@/simulation/flight-input';
 
 function controls() {
   class FocusTarget extends EventTarget {
@@ -385,5 +390,11 @@ describe('flight input sampling', () => {
     input.dispose();
     key('keydown', 'KeyD');
     expect(input.sampleKeys(1 / 30).size).toBe(0);
+  });
+  it('feeds the touch LEVEL button into the manual axes and resets it', () => {
+    setTouchLevel(true);
+    expect(readManualFlightAxes(new Set()).level).toBe(true);
+    resetTouchFlightAxes();
+    expect(readManualFlightAxes(new Set()).level).toBe(false);
   });
 });

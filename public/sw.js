@@ -1,6 +1,6 @@
 // Fork addition: keep same-origin static assets available across repeat visits and brief network loss.
 const CACHE_PREFIX = 'tailfin-static-assets-';
-const CACHE_NAME = CACHE_PREFIX + 'v3';
+const CACHE_NAME = CACHE_PREFIX + 'v4';
 const MAX_ENTRIES = 500;
 
 self.addEventListener('install', (event) => {

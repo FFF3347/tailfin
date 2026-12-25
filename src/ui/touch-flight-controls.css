@@ -14,6 +14,28 @@
     pointer-events: none;
   }
 
+  .tf-touch-level {
+    align-self: end;
+    margin-bottom: 6px;
+    padding: 10px 14px;
+    border: 1px solid rgb(180 218 255 / 48%);
+    border-radius: 999px;
+    color: rgb(228 241 255 / 92%);
+    background: rgb(6 18 31 / 55%);
+    backdrop-filter: blur(5px);
+    font: 700 10px / 1 system-ui, sans-serif;
+    letter-spacing: 0.14em;
+    touch-action: none;
+    pointer-events: auto;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .tf-touch-level:active {
+    color: #17212b;
+    background: var(--tf-accent, #ffca84);
+  }
+
   .tf-virtual-stick {
     position: relative;
     width: clamp(112px, 29vw, 150px);

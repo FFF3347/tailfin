@@ -1,5 +1,5 @@
 import { useEffect, useRef, type PointerEvent } from 'react';
-import { resetTouchFlightAxes, setTouchFlightAxes } from '@/simulation/flight-input';
+import { resetTouchFlightAxes, setTouchFlightAxes, setTouchLevel } from '@/simulation/flight-input';
 import './touch-flight-controls.css';
 
 type StickKind = 'flight' | 'throttle';
@@ -10,7 +10,7 @@ function VirtualStick({ kind, label }: { kind: StickKind; label: string }) {
     const rect = event.currentTarget.getBoundingClientRect();
     const radius = Math.max(1, Math.min(rect.width, rect.height) * 0.38);
     const x = Math.max(-1, Math.min(1, (event.clientX - (rect.left + rect.width / 2)) / radius));
-    const y = Math.max(-1, Math.min(1, ((rect.top + rect.height / 2) - event.clientY) / radius));
+    const y = Math.max(-1, Math.min(1, (rect.top + rect.height / 2 - event.clientY) / radius));
     if (kind === 'flight') {
       setTouchFlightAxes({ rollAxis: x, pitchAxis: y });
     } else {
@@ -63,6 +63,22 @@ export function TouchFlightControls() {
   return (
     <div className="tf-touch-flight-controls" aria-label="Touch flight controls">
       <VirtualStick kind="flight" label="PITCH · ROLL" />
+      <button
+        type="button"
+        className="tf-touch-level"
+        aria-label="Level aircraft"
+        onPointerDown={(event) => {
+          event.preventDefault();
+          event.currentTarget.setPointerCapture(event.pointerId);
+          setTouchLevel(true);
+        }}
+        onPointerUp={() => setTouchLevel(false)}
+        onPointerCancel={() => setTouchLevel(false)}
+        onLostPointerCapture={() => setTouchLevel(false)}
+        onContextMenu={(event) => event.preventDefault()}
+      >
+        LEVEL
+      </button>
       <VirtualStick kind="throttle" label="YAW · THROTTLE" />
     </div>
   );
