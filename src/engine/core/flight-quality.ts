@@ -24,7 +24,7 @@ export const FLIGHT_BUDGETS: Record<DetailLevel, FlightBudget> = {
     // iPhone field report: ~20 fps at the previous 900k-pixel budget.
     // Fewer shaded pixels and a smaller cloud resolve are the cheapest
     // safe wins; terrain, aircraft and HUD stay identical.
-    screen: { pixels: 650_000, minDpr: 0.6, maxDpr: 0.75 },
+    screen: { pixels: 450_000, minDpr: 0.55, maxDpr: 0.62 },
     clouds: { scale: 0.28, raw: 384, resolve: 768 },
   },
   balanced: {

@@ -73,6 +73,35 @@ export const DETAIL_DEM_ROWS_PER_STEP = 96;
 export const ARCHIPELAGO_MASK_SIZE = 512;
 export const ISLAND_GRID_CELL_M = 19_000;
 
+export interface AtlasSizes {
+  readonly baseDem: number;
+  readonly midDem: number;
+  readonly detailDem: number;
+  readonly baseColor: number;
+  readonly midColor: number;
+  readonly detailColor: number;
+}
+
+/**
+ * Apple mobile gets half-resolution atlases. The full set is 144 MB of
+ * colour canvases plus the same again as GPU textures with mipmaps, and
+ * ~80 MB of DEM grids: on iPhone that alone pushes Safari to kill the tab
+ * once streaming fills the detail ring (~30 s in). Half resolution quarters
+ * every one of those allocations; the imagery is softer, the flight lives.
+ */
+export function resolveAtlasSizes(appleMobile: boolean): AtlasSizes {
+  return appleMobile
+    ? { baseDem: 512, midDem: 512, detailDem: 768, baseColor: 1024, midColor: 2048, detailColor: 2048 }
+    : {
+        baseDem: BASE_DEM_SIZE,
+        midDem: MID_DEM_SIZE,
+        detailDem: DETAIL_DEM_SIZE,
+        baseColor: BASE_COLOR_SIZE,
+        midColor: MID_COLOR_SIZE,
+        detailColor: DETAIL_COLOR_SIZE,
+      };
+}
+
 export const MAX_CONCURRENT_REQUESTS = 24;
 export const DEM_CACHE_MAX_ENTRIES = 896;
 export const COLOR_CACHE_MAX_ENTRIES = 1_600;

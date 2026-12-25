@@ -11,7 +11,7 @@ import type { WeatherStyle } from '@/contracts';
  * of flattened soft ellipsoids restores visible cumulus at negligible cost:
  * no render target, no raymarch, no temporal history.
  */
-export const LIGHTWEIGHT_CLOUD_COUNT = 150;
+export const LIGHTWEIGHT_CLOUD_COUNT = 90;
 const FIELD_RADIUS_M = 38_000;
 const GRID_SNAP_M = 4_000;
 

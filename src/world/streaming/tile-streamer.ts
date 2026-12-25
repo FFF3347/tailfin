@@ -36,9 +36,12 @@ export function resolveTileRuntimeBudget(input: {
   const compactTouch =
     input.maxTouchPoints > 0 && Math.min(input.viewportWidth, input.viewportHeight) <= 900;
   return compactTouch
-    ? // Fewer parallel decodes and smaller decoded caches on compact touch
-      // screens: tile uploads are the main frame-time spike source on iPhone.
-      { maxConcurrentRequests: 3, demCacheEntries: 320, colorCacheEntries: 1280 }
+    ? // Decoded tiles are 256x256 RGBA (colour) or Float32 (DEM): the old
+      // 1280/320 caps retained up to ~420 MB of decoded tiles, which is
+      // what killed the iPhone tab ~30 s in as the detail ring filled.
+      // 384/128 caps retention near ~128 MB; evicted tiles repaint from
+      // the disk cache. Two parallel decodes halve the upload spike.
+      { maxConcurrentRequests: 2, demCacheEntries: 128, colorCacheEntries: 384 }
     : {
         maxConcurrentRequests: MAX_CONCURRENT_REQUESTS,
         demCacheEntries: DEM_CACHE_MAX_ENTRIES,

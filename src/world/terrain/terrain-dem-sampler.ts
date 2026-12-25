@@ -21,9 +21,6 @@ import {
 import * as THREE from 'three/webgpu';
 import { fbm3TSL } from './terrain-geometry';
 import {
-  BASE_DEM_SIZE,
-  MID_DEM_SIZE,
-  DETAIL_DEM_SIZE,
   CLIPMAP_HALF_CELLS,
   CLIPMAP_HOLE_HALF,
   CLIPMAP_NUM_RINGS,
@@ -108,7 +105,7 @@ export function createTerrainDemSamplers(
     const baseEdge = mix(baseBox, baseRadial, float(0.65));
     const inBase = smoothstep(float(0.76), float(0.96), baseEdge).oneMinus().mul(uBaseBounds.w);
 
-    const baseRaw = texture(baseDemTex, demUv(uvBase, BASE_DEM_SIZE)).level(float(0));
+    const baseRaw = texture(baseDemTex, demUv(uvBase, baseDemTex.image.width)).level(float(0));
     // Probe 4 fixed interior quadrants (zero UV-clamping dependence) so outer horizon relief
     // never extrudes 1D border rows into rays, while coastal/ocean regions stay submerged.
     const p00 = texture(baseDemTex, vec2(0.25, 0.25)).level(float(0)).x;
@@ -135,7 +132,7 @@ export function createTerrainDemSamplers(
 
     const wMid = computeMidWeightTSL(xz);
     const uvMid = clamp(xz.sub(uMidBounds.xy).mul(uMidBounds.z), vec2(0.0008), vec2(0.9992));
-    const midSample = texture(midDemTex, demUv(uvMid, MID_DEM_SIZE)).level(float(0));
+    const midSample = texture(midDemTex, demUv(uvMid, midDemTex.image.width)).level(float(0));
     const farMid = mix(farSample, midSample, wMid);
 
     const wDetail = computeDetailWeightTSL(xz);
@@ -144,7 +141,7 @@ export function createTerrainDemSamplers(
       vec2(0.0008),
       vec2(0.9992),
     );
-    const detailSample = texture(detailDemTex, demUv(uvDetail, DETAIL_DEM_SIZE)).level(float(0));
+    const detailSample = texture(detailDemTex, demUv(uvDetail, detailDemTex.image.width)).level(float(0));
 
     return mix(farMid, detailSample, wDetail);
   });
@@ -153,7 +150,7 @@ export function createTerrainDemSamplers(
     ([xz, sunDir, midWeight]: [THREE.Node<'vec2'>, THREE.Node<'vec3'>, THREE.Node<'float'>]) => {
       // Keep the receiver and the occluders on the same grid. Comparing
       // different DEM resolutions causes false shadows along steep ridges.
-      const uv = demUv(xz.sub(uMidBounds.xy).mul(uMidBounds.z), MID_DEM_SIZE).toVar();
+      const uv = demUv(xz.sub(uMidBounds.xy).mul(uMidBounds.z), midDemTex.image.width).toVar();
       const receiver = max(texture(midDemTex, uv).level(float(0)).r, float(0))
         .add(5)
         .toVar();
