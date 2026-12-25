@@ -84,7 +84,7 @@ export function useDepartureState(initial?: {
     preferences.launchLocation.read(),
   );
   const [aircraft, setAircraft] = useState<AircraftId>(initial?.aircraft ?? 'mirage-2000');
-  const [weather, setWeather] = useState<WeatherPreset>(initial?.weather ?? 'sky-clear');
+  const [weather, setWeather] = useState<WeatherPreset>(initial?.weather ?? 'golden-cumulus');
   const [quality, setQuality] = useState<QualityMode>(
     () => initial?.quality ?? (isAppleMobileDevice() ? 'performance' : preferences.quality.read()),
   );

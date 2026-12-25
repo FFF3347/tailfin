@@ -44,6 +44,7 @@ import {
 import { VolumetricCloudTemporalNode } from './clouds/cloud-raymarch-pass';
 import { createCloudHistory } from './clouds/cloud-history';
 import { createCloudVolume } from './clouds/cloud-volume';
+import { createLightweightClouds } from './clouds/lightweight-clouds';
 
 import {
   computeSunDirection,
@@ -59,6 +60,7 @@ export function createAtmosphereClouds(
   scene: THREE.Scene,
   renderer: THREE.WebGPURenderer,
   initialParams: Partial<FlightSettings> = {},
+  lightweightCloudLayer = false,
 ): ExtendedAtmosphereCloudsHandle {
   const disposables = new DisposableBag();
   const group = new THREE.Group();
@@ -129,6 +131,11 @@ export function createAtmosphereClouds(
     uniforms,
     initStyle.rainIntensity,
   );
+  const lightweightClouds = lightweightCloudLayer ? createLightweightClouds() : null;
+  if (lightweightClouds) {
+    group.add(lightweightClouds.group);
+    disposables.add(() => lightweightClouds.dispose());
+  }
   scene.add(group);
   disposables.add(() => {
     scene.remove(group);
@@ -451,6 +458,14 @@ export function createAtmosphereClouds(
       weatherChangedJump,
     );
 
+    lightweightClouds?.update({
+      cameraPos: _camPos,
+      active: cloudsActive,
+      coverage: input.cloudCoverage,
+      style: currentStyle,
+      elapsed: input.elapsed,
+      sunElevation: input.sunElevation,
+    });
     rig.maybeRebuildSkyPMREM(weatherKey, input.sunElevation, input.sunAzimuth, input.elapsed);
   };
 

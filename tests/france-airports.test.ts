@@ -57,3 +57,29 @@ describe('Mirage 2000 proportions', () => {
     expect(size.z).toBeLessThan(15.4);
   });
 });
+
+describe('Mirage intakes and cockpit', () => {
+  it('keeps intakes longitudinal and builds a cockpit deck', async () => {
+    const airframe = await assemble({
+      card: FLEET['mirage-2000'],
+      params: { ...DEFAULT_FLIGHT_SETTINGS, aircraft: 'mirage-2000', cameraMode: 'cockpit' },
+    } as never);
+    for (const name of ['IntakeL', 'IntakeR']) {
+      const intake = airframe.exterior.getObjectByName(name)!;
+      const size = new THREE.Box3().setFromObject(intake).getSize(new THREE.Vector3());
+      expect(size.z).toBeGreaterThan(3.4);
+      expect(size.x).toBeLessThan(1.1);
+    }
+    const deck = airframe.root.getObjectByName('FlightDeck')!;
+    for (const name of [
+      'CockpitPanel',
+      'CockpitHud',
+      'CockpitStick',
+      'CockpitThrottle',
+      'CockpitNose',
+    ]) {
+      expect(deck.getObjectByName(name)).toBeTruthy();
+    }
+    expect(deck.visible).toBe(true);
+  });
+});

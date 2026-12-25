@@ -69,7 +69,7 @@ export async function createFlight(
     viewportControls.setLoadingProgress(Math.min(0.78, ratio));
   };
 
-  const atmosphere = createAtmosphereClouds(scene, renderer, params);
+  const atmosphere = createAtmosphereClouds(scene, renderer, params, appleMobileRenderPath);
   disposables.add(() => atmosphere.dispose());
 
   await yieldToMain();
@@ -189,8 +189,32 @@ export async function createFlight(
   disposables.add(() => session.dispose());
   if (!(await fleet.select(params.aircraft, flightDynamics)) || disposables.isDisposed)
     throw new Error('Aircraft selection interrupted during setup');
+  if (initialLocation) {
+    // Terrain origin is already the chosen place: spawn at its centre with
+    // its heading, never at the legacy region-preset offset (SF Bay spawn
+    // projected onto Pau landed near Saint-Pé-de-Bigorre).
+    flightDynamics.teleportToGlobalSpawn({
+      altM: initialLocation.recommendedAltM ?? params.targetAltitudeMeters,
+      headingDeg: initialLocation.headingDeg ?? 335,
+      label: initialLocation.label,
+      lat: initialLocation.lat,
+      lon: initialLocation.lon,
+      immediate: true,
+    });
+    atmosphere.resetWeatherOrigin(
+      flightDynamics.aircraftPosition,
+      initialLocation.lat,
+      initialLocation.lon,
+    );
+  }
 
-  const initialLoc = resolveInitialLocationMeta(params.region);
+  const initialLoc = initialLocation
+    ? {
+        activeLocationId: initialLocation.id ?? null,
+        locationLabel: initialLocation.label,
+        locationTag: initialLocation.regionTag ?? initialLocation.label,
+      }
+    : resolveInitialLocationMeta(params.region);
   const state: SceneDirectorState = {
     currentRegion: params.region,
     currentTargetAltM: params.targetAltitudeMeters,

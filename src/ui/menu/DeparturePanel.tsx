@@ -425,7 +425,7 @@ export function DeparturePanel({
             )}
             {selected && (
               <small>
-                Altitude de départ : {START_ALTITUDE_M.toLocaleString('fr-FR')} m au-dessus du
+                Correctif Pau · nuages iPhone · cockpit Mirage — Altitude de départ : {START_ALTITUDE_M.toLocaleString('fr-FR')} m au-dessus du
                 niveau de la mer, relevée automatiquement au-dessus du relief si nécessaire.
               </small>
             )}
