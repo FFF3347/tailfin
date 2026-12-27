@@ -88,14 +88,18 @@ export function createLightweightClouds(count = LIGHTWEIGHT_CLOUD_COUNT): Lightw
       .mul(sin(p.z.mul(4.1)));
     const n3 = sin(p.x.mul(9.1).add(3.1)).mul(sin(p.z.mul(8.3).sub(1.3)));
     const noise = n1.mul(0.55).add(n2.mul(0.3)).add(n3.mul(0.15)); // -1..1
-    const density = clamp(rim.mul(1.25).add(noise.mul(0.38)).sub(0.18), 0, 1);
-    const alpha = smoothstep(0.02, 0.85, density).mul(uOpacity);
+    // Denser core, stronger erosion: billowing silhouette, not a smooth egg.
+    const density = clamp(rim.mul(1.45).add(noise.mul(0.52)).sub(0.22), 0, 1);
+    const alpha = smoothstep(0.02, 0.8, density).mul(uOpacity);
     // Wrap sun lighting + vertical gradient: lit tops, shaded bases.
     const sun = clamp(dot(normal, normalize(uSunDir)).mul(0.5).add(0.5), 0, 1);
     const top = clamp(normal.y.mul(0.5).add(0.5), 0, 1);
-    const shade = float(0.52).add(sun.mul(0.38)).add(top.mul(0.22));
-    const base = uColor.mul(shade);
-    const tinted = mix(base.mul(vec3(0.82, 0.88, 1.02)), base, top);
+    // Height gradient inside the puff + silver lining toward the sun.
+    const heightShade = clamp(positionLocal.y.mul(0.5).add(0.5), 0, 1);
+    const forward = pow(clamp(dot(view, normalize(uSunDir)).mul(0.5).add(0.5), 0, 1), 6);
+    const shade = float(0.4).add(sun.mul(0.42)).add(top.mul(0.2)).add(heightShade.mul(0.18));
+    const base = uColor.mul(shade).add(vec3(1, 0.92, 0.78).mul(forward.mul(0.22)));
+    const tinted = mix(base.mul(vec3(0.72, 0.8, 1.0)), base, top.mul(0.6).add(heightShade.mul(0.4)));
     return vec4(tinted, alpha);
   })();
 
@@ -104,6 +108,19 @@ export function createLightweightClouds(count = LIGHTWEIGHT_CLOUD_COUNT): Lightw
   mesh.frustumCulled = false;
   mesh.renderOrder = 4;
   group.add(mesh);
+  // iPhone hybrid detail layer: one extra instanced draw of small puffs
+  // (12x8 geometry, shared material, no texture, no render target) that
+  // breaks the smooth-egg silhouette into billowing cumulus tops. Memory
+  // cost is a few KB of instance matrices; the FPS guard below hides it
+  // automatically if the frame rate drops, back to the proven 64 puffs.
+  const detailGeometry = new THREE.SphereGeometry(1, 12, 8);
+  const detailMesh = desktop ? null : new THREE.InstancedMesh(detailGeometry, material, count);
+  if (detailMesh) {
+    detailMesh.name = 'LightweightCloudDetailPuffs';
+    detailMesh.frustumCulled = false;
+    detailMesh.renderOrder = 4;
+    group.add(detailMesh);
+  }
 
   const matrix = new THREE.Matrix4();
   const position = new THREE.Vector3();
@@ -134,6 +151,11 @@ export function createLightweightClouds(count = LIGHTWEIGHT_CLOUD_COUNT): Lightw
   });
 
   let laidOutFor = '';
+  // FPS guard: sustained slow frames hide the detail layer first, then
+  // halve the main puffs. Never touches terrain/memory budgets.
+  let lastElapsed = -1;
+  let slowTime = 0;
+  let guardLevel = 0;
   const layout = (style: WeatherStyle, coverage: number) => {
     const key = `${Math.round(style.cloudBase)}:${Math.round(style.cloudTop)}:${coverage.toFixed(2)}`;
     if (key === laidOutFor) return;
@@ -153,8 +175,22 @@ export function createLightweightClouds(count = LIGHTWEIGHT_CLOUD_COUNT): Lightw
       );
       matrix.compose(position, quaternion, scale);
       mesh.setMatrixAt(index, matrix);
+      if (detailMesh) {
+        // Two small billows riding on each main puff, offset by seed.
+        const dx = (seeded(index, 21) - 0.5) * seed.width * 0.9;
+        const dz = (seeded(index, 22) - 0.5) * seed.depth * 0.9;
+        position.set(seed.x + dx, y + seed.height * 0.55, seed.z + dz);
+        scale.set(
+          shown ? seed.width * 0.42 : 0.001,
+          shown ? seed.height * 0.75 : 0.001,
+          shown ? seed.depth * 0.42 : 0.001,
+        );
+        matrix.compose(position, quaternion, scale);
+        detailMesh.setMatrixAt(index, matrix);
+      }
     });
     mesh.instanceMatrix.needsUpdate = true;
+    if (detailMesh) detailMesh.instanceMatrix.needsUpdate = true;
   };
 
   return {
@@ -162,6 +198,22 @@ export function createLightweightClouds(count = LIGHTWEIGHT_CLOUD_COUNT): Lightw
     update({ cameraPos, active, coverage, style, elapsed, sunElevation, sunAzimuth = 140 }) {
       group.visible = active && coverage > 0.01;
       if (!group.visible) return;
+      if (lastElapsed >= 0 && detailMesh) {
+        const dt = elapsed - lastElapsed;
+        if (dt > 0.001 && dt < 0.5) {
+          slowTime = dt > 1 / 24 ? slowTime + dt : Math.max(0, slowTime - dt * 0.5);
+          if (slowTime > 3 && guardLevel === 0) {
+            guardLevel = 1;
+            detailMesh.visible = false;
+            if (typeof document !== 'undefined') document.body.dataset.cloudMode = 'repli-detail';
+          } else if (slowTime > 6 && guardLevel === 1) {
+            guardLevel = 2;
+            mesh.count = Math.floor(count / 2);
+            if (typeof document !== 'undefined') document.body.dataset.cloudMode = 'repli-moiti\u00e9';
+          }
+        }
+      }
+      lastElapsed = elapsed;
       layout(style, coverage);
       const driftX = (elapsed * style.windSpeedX * 0.35) % GRID_SNAP_M;
       const driftZ = (elapsed * style.windSpeedZ * 0.35) % GRID_SNAP_M;
@@ -187,6 +239,8 @@ export function createLightweightClouds(count = LIGHTWEIGHT_CLOUD_COUNT): Lightw
         .normalize();
     },
     dispose() {
+      detailGeometry.dispose();
+      detailMesh?.dispose();
       geometry.dispose();
       material.dispose();
       mesh.dispose();
