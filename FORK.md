@@ -19,6 +19,8 @@ Conserver le moteur et les apports du projet original, tout en développant une 
 - Mise en place d'un cache persistant des ressources statiques pour améliorer les chargements répétés.
 - Préparation d'une distribution autonome sur GitHub Pages et d'une intégration dans GAME-DOCK.
 
+- Version du 27/12/2026 : stabilité iPhone budget mémoire réduit, nuages volumétriques PC anti-écran-noir, virages arcade couplés à l'inclinaison, Mirage détaillé extérieur/cockpit procédural, flamme de postcombustion sobre. Reste connu : dôme bleu cockpit et écrans figés à corriger.
+
 Cette liste évoluera avec les changements effectivement fusionnés dans le Fork. Les fonctions et composants hérités du projet d'origine restent attribués à leurs auteurs respectifs.
 
 ## Attribution et réutilisation
