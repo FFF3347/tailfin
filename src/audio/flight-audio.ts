@@ -24,6 +24,7 @@ import {
 
 import { playThunderBurst, SPEED_OF_SOUND_MPS } from './thunder';
 import { createStudio } from './studio';
+import { primedAudioContext } from './audio-unlock';
 export type { CabinRadioController };
 
 export interface FlightAudioController extends FlightAudioHandle {
@@ -214,7 +215,8 @@ export function createFlightAudio(): FlightAudioController {
     listeners.clear();
     radio.dispose();
     if (prepared) {
-      void prepared.ctx.close().catch(() => {});
+      if (prepared.ctx !== primedAudioContext())
+        void prepared.ctx.close().catch(() => {});
       prepared = null;
     }
 

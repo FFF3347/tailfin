@@ -69,7 +69,21 @@ export async function createFlight(
     viewportControls.setLoadingProgress(Math.min(0.78, ratio));
   };
 
-  const atmosphere = createAtmosphereClouds(scene, renderer, params);
+  // Volumetric clouds are the desktop default again (initial quality).
+  // Apple mobile keeps the lightweight instanced layer and never allocates
+  // volumetric textures/cascades (iPhone V2 memory budget). ?clouds=light
+  // forces the instanced layer on desktop; ?cloud-test=1 forces volumetric.
+  const volumetricClouds =
+    cloudVisualTest ||
+    (!appleMobileRenderPath &&
+      new URLSearchParams(window.location.search).get('clouds') !== 'light');
+  const atmosphere = createAtmosphereClouds(
+    scene,
+    renderer,
+    params,
+    !volumetricClouds,
+    appleMobileRenderPath ? 64 : 160,
+  );
   disposables.add(() => atmosphere.dispose());
 
   await yieldToMain();
@@ -135,8 +149,12 @@ export async function createFlight(
     }
     if (!audio.muted && !audio.isUnlocked) audio.unlock();
   };
-  disposables.listen(window, 'pointerdown', tryUnlockAudio, { passive: true });
-  disposables.listen(window, 'keydown', tryUnlockAudio, { passive: true });
+  // The menu gesture already primed the shared context: unlock now so
+  // sound starts with the flight, not at the first control touch.
+  tryUnlockAudio();
+  disposables.listen(window, 'pointerdown', tryUnlockAudio, { passive: true, capture: true });
+  disposables.listen(window, 'touchend', tryUnlockAudio, { passive: true, capture: true });
+  disposables.listen(window, 'keydown', tryUnlockAudio, { passive: true, capture: true });
 
   const [initialAircraft] = await Promise.all([aircraftReady, terrainReadyPromise]);
   if (disposables.isDisposed) throw new Error('Scene disposed during asset & real-Earth tile load');
@@ -189,8 +207,32 @@ export async function createFlight(
   disposables.add(() => session.dispose());
   if (!(await fleet.select(params.aircraft, flightDynamics)) || disposables.isDisposed)
     throw new Error('Aircraft selection interrupted during setup');
+  if (initialLocation) {
+    // Terrain origin is already the chosen place: spawn at its centre with
+    // its heading, never at the legacy region-preset offset (SF Bay spawn
+    // projected onto Pau landed near Saint-Pé-de-Bigorre).
+    flightDynamics.teleportToGlobalSpawn({
+      altM: initialLocation.recommendedAltM ?? params.targetAltitudeMeters,
+      headingDeg: initialLocation.headingDeg ?? 335,
+      label: initialLocation.label,
+      lat: initialLocation.lat,
+      lon: initialLocation.lon,
+      immediate: true,
+    });
+    atmosphere.resetWeatherOrigin(
+      flightDynamics.aircraftPosition,
+      initialLocation.lat,
+      initialLocation.lon,
+    );
+  }
 
-  const initialLoc = resolveInitialLocationMeta(params.region);
+  const initialLoc = initialLocation
+    ? {
+        activeLocationId: initialLocation.id ?? null,
+        locationLabel: initialLocation.label,
+        locationTag: initialLocation.regionTag ?? initialLocation.label,
+      }
+    : resolveInitialLocationMeta(params.region);
   const state: SceneDirectorState = {
     currentRegion: params.region,
     currentTargetAltM: params.targetAltitudeMeters,
@@ -228,12 +270,15 @@ export async function createFlight(
   // Do not allocate the post-processing/cloud-composite render targets on
   // Apple mobile while those passes are disabled: unused GPU memory is
   // exactly what gets the Safari tab killed on iPhone.
-  const renderPipeline =
-    appleMobileRenderPath && !cloudVisualTest
-      ? null
-      : createFlightPipeline(ctx, atmosphere, {
-          temporalEffects: !appleMobileRenderPath && !cloudVisualTest,
-        });
+  const renderPipeline = !volumetricClouds
+    ? null
+    : createFlightPipeline(ctx, atmosphere, {
+        // TRAA/motion-blur (MRT velocity) is the prime suspect for the
+        // silent black frame + stalled tile streaming seen on desktop
+        // GPUs: the volumetric cloud composite, bloom and FXAA stay,
+        // temporal reprojection goes until it can be proven per-GPU.
+        temporalEffects: false,
+      });
   const quality = createFlightQuality(
     (status, budget) => {
       terrain.setCityBudget(
@@ -247,7 +292,10 @@ export async function createFlight(
     {
       // Auto quality must never climb back to high/ultra on iPhone: the
       // memory and frame-time cost is what kills the Safari tab.
-      maxAutoLevel: appleMobileRenderPath ? 'balanced' : undefined,
+      // Balanced triples the pixel budget and re-enables city buildings;
+      // on iPhone that is exactly the memory spike that kills the tab a
+      // few seconds in. Auto stays at Performance on Apple mobile.
+      maxAutoLevel: appleMobileRenderPath ? 'performance' : 'balanced',
     },
   );
   let strikes = 0;
@@ -450,8 +498,44 @@ export async function createFlight(
   // the exception-based fallback below while leaving the HUD and audio operational.
   // Re-enable optional GPU passes only after the base scene is visibly rendering.
   let cityLightingEnabled = !appleMobileRenderPath;
-  let cloudPassEnabled = cloudVisualTest;
-  let postPipelineEnabled = cloudVisualTest;
+  // Staged activation: direct render first, volumetric pipeline after the
+  // base scene is visibly rendering, with a black-frame probe and an
+  // automatic fallback to the instanced clouds (see render()).
+  let cloudPassEnabled = false;
+  let postPipelineEnabled = false;
+  let volumetricStage = volumetricClouds && renderPipeline ? 'arming' : 'off';
+  let volumetricFrames = 0;
+  let directProbeMean: number | null = null;
+  let blackProbes = 0;
+  const probeCanvas =
+    typeof document === 'undefined' ? null : document.createElement('canvas');
+  if (probeCanvas) {
+    probeCanvas.width = 32;
+    probeCanvas.height = 18;
+  }
+  const probeFrameMean = (): number | null => {
+    if (!probeCanvas) return null;
+    try {
+      const g = probeCanvas.getContext('2d', { willReadFrequently: true });
+      if (!g) return null;
+      g.drawImage(canvas, 0, 0, probeCanvas.width, probeCanvas.height);
+      const data = g.getImageData(0, 0, probeCanvas.width, probeCanvas.height).data;
+      let sum = 0;
+      for (let i = 0; i < data.length; i += 4) sum += data[i]! + data[i + 1]! + data[i + 2]!;
+      return sum / (data.length / 4) / 3;
+    } catch {
+      return null;
+    }
+  };
+  const fallbackToLightweightClouds = (reason: string) => {
+    volumetricStage = 'fallback';
+    cloudPassEnabled = false;
+    postPipelineEnabled = false;
+    atmosphere.setLightweightCloudsVisible?.(true);
+    console.warn(
+      `[Tailfin] Volumetric clouds disabled (${reason}); instanced clouds restored.`,
+    );
+  };
   // A transient direct-render exception must not permanently disable the only
   // remaining render path. Retry on the next frame and report recovery once.
   let directRenderFailures = 0;
@@ -470,26 +554,76 @@ export async function createFlight(
         reportRenderFallback('city lighting', error);
       }
     }
+    if (volumetricStage === 'arming') {
+      volumetricFrames++;
+      if (volumetricFrames >= 30) {
+        volumetricStage = 'probing';
+        volumetricFrames = 0;
+        cloudPassEnabled = true;
+        postPipelineEnabled = true;
+        console.info('[Tailfin] Volumetric clouds enabled on desktop.');
+      }
+    }
     if (cloudPassEnabled) {
       try {
         atmosphere.updateCloudPass?.(renderer, camera, null);
       } catch (error) {
-        cloudPassEnabled = false;
         reportRenderFallback('volumetric cloud pass', error);
+        fallbackToLightweightClouds('cloud pass exception');
       }
     }
     if (postPipelineEnabled && renderPipeline) {
       try {
         renderPipeline.render();
+        if (volumetricStage === 'probing') {
+          volumetricFrames++;
+          if (volumetricFrames % 5 === 0) {
+            // Read in the same task as the render, before presentation
+            // clears the drawing buffer. Fail-safe: volumetric stays
+            // only on positive proof of a bright frame. A black or
+            // unreadable probe counts against it, never for it — the
+            // previous abstention path validated a black screen and
+            // stalled tile streaming on desktop.
+            const mean = probeFrameMean();
+            const brightThreshold =
+              directProbeMean !== null && directProbeMean > 8
+                ? Math.max(4, directProbeMean * 0.25)
+                : 8;
+            if (mean !== null && mean > brightThreshold) {
+              volumetricStage = 'on';
+              console.info(
+                `[Tailfin] Volumetric clouds proven bright (probe ${mean.toFixed(1)}).`,
+              );
+            } else {
+              blackProbes++;
+              if (blackProbes >= 3 || volumetricFrames >= 90) {
+                fallbackToLightweightClouds(
+                  mean === null ? 'unreadable frame probe' : 'black frame probe',
+                );
+              }
+            }
+          }
+        }
         return;
       } catch (error) {
-        postPipelineEnabled = false;
         reportRenderFallback('post-processing pipeline', error);
+        fallbackToLightweightClouds('pipeline exception');
       }
     }
     try {
       renderer.setRenderTarget(null);
       renderer.render(scene, camera);
+      // Baseline probe in the same task as the direct render: reading
+      // the canvas after presentation returns blank on WebGPU, which
+      // is why the previous baseline was unreadable and the guard
+      // abstained instead of falling back.
+      if (
+        volumetricStage === 'arming' &&
+        volumetricFrames >= 25 &&
+        directProbeMean === null
+      ) {
+        directProbeMean = probeFrameMean();
+      }
       if (directRenderFailures > 0) {
         console.info(
           `[Tailfin WebGPU recovery] Direct scene rendering recovered after ${directRenderFailures} failed frame(s).`,

@@ -58,7 +58,10 @@ export class LateralControl {
       );
       this.aileron = damp(this.aileron, demand, 16, h);
       this.rudder = 0.18 * this.aileron + 0.65 * this.pedal;
-      turn += (GRAVITY * Math.tan((bank + this.bankRightRad) * 0.5) * h) / Math.max(45, speedMps);
+      // Arcade coupling: bank always turns the nose, even supersonic.
+      // Above the profile cap, extra speed stops widening the radius.
+      const turnSpeedMps = Math.min(Math.max(45, speedMps), tuning.turnSpeedCapMps);
+      turn += (GRAVITY * Math.tan((bank + this.bankRightRad) * 0.5) * h) / turnSpeedMps;
     }
     this.trackYawRad = wrapAngleRad(this.trackYawRad - turn);
     return this.trackYawRad + turn * 0.5;

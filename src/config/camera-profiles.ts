@@ -105,6 +105,6 @@ export const FIGHTER_CAMERA: CameraProfile = {
     airToAir: { distance: 2.25, lead: 1.5 },
     valley: { distance: 1.9, lead: 1.2 },
   },
-  cockpit: { pitchDeg: -3, fov: 72, shadowHalfExtentM: 2.1, eyeOffsetM: [0, 0.1, -2.35] },
+  cockpit: { pitchDeg: -3, fov: 72, shadowHalfExtentM: 2.1, eyeOffsetM: [0, 0.05, 0.08] },
   wing: { kind: 'wing', eyeM: [-4.3, 0.75, 0.9], targetM: [0.4, -0.1, -1.4], fov: 54 },
 };

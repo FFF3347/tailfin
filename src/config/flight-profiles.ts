@@ -49,6 +49,8 @@ export interface FixedWingProfile extends SpeedEnvelope {
   readonly lateral: AttitudeResponse & {
     readonly bank: number;
     readonly pedal: number;
+    /** Arcade turn coupling: speed above this cap no longer widens the turn. */
+    readonly turnSpeedCapMps: number;
   };
 }
 
@@ -84,14 +86,15 @@ export const LIGHT_CRUISE = {
     autopilot: 9,
   },
   lateral: {
-    bank: 30,
-    rate: 22,
-    acceleration: 88,
-    ramp: 0.52,
-    gain: 3.2,
-    lag: 0.068,
-    pedal: 2.5,
-    autopilot: 7,
+    bank: 48,
+    rate: 42,
+    acceleration: 160,
+    ramp: 0.28,
+    gain: 4.2,
+    lag: 0.045,
+    pedal: 3.5,
+    autopilot: 10,
+    turnSpeedCapMps: 105,
   },
 } as const satisfies FlightProfile;
 
@@ -125,14 +128,15 @@ export const HEAVY_CRUISE = {
     autopilot: 5,
   },
   lateral: {
-    bank: 25,
-    rate: 10.5,
-    acceleration: 32,
-    ramp: 0.7,
-    gain: 2.25,
-    lag: 0.094,
-    pedal: 1.2,
-    autopilot: 4.5,
+    bank: 38,
+    rate: 26,
+    acceleration: 90,
+    ramp: 0.34,
+    gain: 3.6,
+    lag: 0.055,
+    pedal: 2,
+    autopilot: 7,
+    turnSpeedCapMps: 190,
   },
 } as const satisfies FlightProfile;
 
@@ -153,7 +157,7 @@ export const SUPER_HEAVY_CRUISE = {
     noseUp: 14,
     ramp: 0.89,
   },
-  lateral: { ...HEAVY_CRUISE.lateral, bank: 23, rate: 8.7, acceleration: 22, ramp: 0.87 },
+  lateral: { ...HEAVY_CRUISE.lateral, bank: 34, rate: 21, acceleration: 70, ramp: 0.42, turnSpeedCapMps: 205 },
 } as const satisfies FlightProfile;
 
 export const TRANSPORT_CRUISE = {
@@ -166,7 +170,7 @@ export const TRANSPORT_CRUISE = {
   turbulence: 0.57,
   throttle: { ...HEAVY_CRUISE.throttle, trim: 0.868 },
   longitudinal: { ...HEAVY_CRUISE.longitudinal, rate: 10.5, acceleration: 29, noseUp: 18 },
-  lateral: { ...HEAVY_CRUISE.lateral, bank: 31, rate: 13.5, acceleration: 38 },
+  lateral: { ...HEAVY_CRUISE.lateral, bank: 42, rate: 30, acceleration: 105, ramp: 0.3, turnSpeedCapMps: 180 },
 } as const satisfies FlightProfile;
 
 
@@ -203,13 +207,14 @@ export const SUPERSONIC_CRUISE = {
   },
   lateral: {
     ...HEAVY_CRUISE.lateral,
-    bank: 55,
-    rate: 22,
-    acceleration: 68,
-    ramp: 0.5,
-    gain: 3.1,
-    lag: 0.065,
-    pedal: 2.4,
-    autopilot: 6,
+    bank: 68,
+    rate: 55,
+    acceleration: 190,
+    ramp: 0.22,
+    gain: 4.8,
+    lag: 0.038,
+    pedal: 4,
+    autopilot: 10,
+    turnSpeedCapMps: 150,
   },
 } as const satisfies FlightProfile;

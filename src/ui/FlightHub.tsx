@@ -188,7 +188,17 @@ function Instruments({ params, telemetry: f }: OptionProps) {
 
 function FpsCounter() {
   const { telemetry } = useFlightContext();
-  const { fps } = useTelemetrySnapshot(telemetry);
+  const { fps, textures, entities } = useTelemetrySnapshot(telemetry);
+  const [elapsedS, setElapsedS] = useState(0);
+  useEffect(() => {
+    const start = Date.now();
+    const id = setInterval(() => setElapsedS(Math.floor((Date.now() - start) / 1000)), 1000);
+    return () => clearInterval(id);
+  }, []);
+  const duration =
+    String(Math.floor(elapsedS / 60)).padStart(2, '0') +
+    ':' +
+    String(elapsedS % 60).padStart(2, '0');
   return (
     <output
       className="tf-fps"
@@ -196,8 +206,15 @@ function FpsCounter() {
       title="Images par seconde"
     >
       <Activity size={13} aria-hidden="true" />
+      <span>DIAG</span>
       <strong>{fps > 0 ? Math.round(fps) : '—'}</strong>
-      <span>FPS</span>
+      <span>FPS · {duration}</span>
+      {textures !== null || entities !== null ? (
+        <span aria-label="Diagnostic mémoire">
+          {textures !== null ? ` · ${textures} tex` : ''}
+          {entities !== null ? ` · ${entities} tuiles` : ''}
+        </span>
+      ) : null}
     </output>
   );
 }

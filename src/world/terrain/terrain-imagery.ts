@@ -17,7 +17,6 @@ import {
 import type * as THREE from 'three/webgpu';
 import type { TerrainDemSamplers, TerrainShaderUniforms } from './terrain-dem-sampler';
 import { fbm3TSL, vnoise2TSL } from './terrain-geometry';
-import { BASE_COLOR_SIZE, DETAIL_COLOR_SIZE, MID_COLOR_SIZE } from '../world-constants';
 
 export interface TerrainImagery {
   uniforms: TerrainShaderUniforms;
@@ -84,9 +83,9 @@ export function sampleTerrainImagery(
   const wDetail = computeDetailWeightTSL(xz).toVar();
 
   const lumaWeights = vec3(0.2126, 0.7152, 0.0722);
-  const bRing = sampleColorRing(baseColorTex, uvBase, BASE_COLOR_SIZE, lumaWeights);
-  const mRing = sampleColorRing(midColorTex, uvMid, MID_COLOR_SIZE, lumaWeights);
-  const dRing = sampleColorRing(detailColorTex, uvDetail, DETAIL_COLOR_SIZE, lumaWeights);
+  const bRing = sampleColorRing(baseColorTex, uvBase, baseColorTex.image.width, lumaWeights);
+  const mRing = sampleColorRing(midColorTex, uvMid, midColorTex.image.width, lumaWeights);
+  const dRing = sampleColorRing(detailColorTex, uvDetail, detailColorTex.image.width, lumaWeights);
 
   const detailSharpFade = smoothstep(float(16_000.0), float(48_000.0), camDist).oneMinus();
   const midSharpFade = smoothstep(float(24_000.0), float(78_000.0), camDist).oneMinus();

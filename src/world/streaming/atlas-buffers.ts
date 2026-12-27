@@ -1,15 +1,8 @@
 import * as THREE from 'three/webgpu';
 import { createPolarScratchCanvas, type PolarScratchCanvas } from './atlas-compositor';
 import { clampCPU, mixCPU, type AtlasRect } from '../geo-math';
-import {
-  BASE_COLOR_SIZE,
-  BASE_DEM_SIZE,
-  DETAIL_COLOR_SIZE,
-  DETAIL_DEM_SIZE,
-  MID_COLOR_SIZE,
-  MID_DEM_SIZE,
-  OPEN_OCEAN_BED_Y,
-} from '../world-constants';
+import { OPEN_OCEAN_BED_Y, resolveAtlasSizes, type AtlasSizes } from '../world-constants';
+import { isAppleMobileDevice } from '@engine/three/device-capabilities';
 
 function createDemTexture(data: Uint16Array, size: number): THREE.DataTexture {
   const tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat, THREE.HalfFloatType);
@@ -43,11 +36,12 @@ function createColorAtlasCanvas(size: number): {
   texture.minFilter = THREE.LinearMipmapLinearFilter;
   texture.magFilter = THREE.LinearFilter;
   texture.generateMipmaps = true;
-  texture.anisotropy = 16;
+  texture.anisotropy = isAppleMobileDevice() ? 4 : 16;
   return { canvas, texture };
 }
 
 export interface AtlasBackingBuffers {
+  readonly sizes: AtlasSizes;
   readonly baseDemHeights: Float32Array;
   readonly baseDemHalf: Uint16Array;
   readonly midDemHeights: Float32Array;
@@ -71,33 +65,34 @@ export interface AtlasBackingBuffers {
 }
 
 export function createAtlasBackingBuffers(): AtlasBackingBuffers {
+  const sizes = resolveAtlasSizes(isAppleMobileDevice());
   const polarScratch = createPolarScratchCanvas();
 
-  const baseDemHeights = new Float32Array(BASE_DEM_SIZE * BASE_DEM_SIZE);
-  const baseDemHalf = new Uint16Array(BASE_DEM_SIZE * BASE_DEM_SIZE * 4);
+  const baseDemHeights = new Float32Array(sizes.baseDem * sizes.baseDem);
+  const baseDemHalf = new Uint16Array(sizes.baseDem * sizes.baseDem * 4);
   baseDemHeights.fill(OPEN_OCEAN_BED_Y);
 
-  const midDemHeights = new Float32Array(MID_DEM_SIZE * MID_DEM_SIZE);
-  const midDemHalf = new Uint16Array(MID_DEM_SIZE * MID_DEM_SIZE * 4);
+  const midDemHeights = new Float32Array(sizes.midDem * sizes.midDem);
+  const midDemHalf = new Uint16Array(sizes.midDem * sizes.midDem * 4);
   midDemHeights.fill(OPEN_OCEAN_BED_Y);
 
-  const detailDemHeights = new Float32Array(DETAIL_DEM_SIZE * DETAIL_DEM_SIZE);
-  const detailDemHalf = new Uint16Array(DETAIL_DEM_SIZE * DETAIL_DEM_SIZE * 4);
+  const detailDemHeights = new Float32Array(sizes.detailDem * sizes.detailDem);
+  const detailDemHalf = new Uint16Array(sizes.detailDem * sizes.detailDem * 4);
   detailDemHeights.fill(OPEN_OCEAN_BED_Y);
 
-  const stagingDemHeights = new Float32Array(DETAIL_DEM_SIZE * DETAIL_DEM_SIZE);
-  const stagingShelfScratch = new Float32Array(DETAIL_DEM_SIZE * DETAIL_DEM_SIZE);
-  const stagingDemHalf = new Uint16Array(DETAIL_DEM_SIZE * DETAIL_DEM_SIZE * 4);
+  const stagingDemHeights = new Float32Array(sizes.detailDem * sizes.detailDem);
+  const stagingShelfScratch = new Float32Array(sizes.detailDem * sizes.detailDem);
+  const stagingDemHalf = new Uint16Array(sizes.detailDem * sizes.detailDem * 4);
 
-  const baseDemTex = createDemTexture(baseDemHalf, BASE_DEM_SIZE);
-  const midDemTex = createDemTexture(midDemHalf, MID_DEM_SIZE);
-  const detailDemTex = createDemTexture(detailDemHalf, DETAIL_DEM_SIZE);
+  const baseDemTex = createDemTexture(baseDemHalf, sizes.baseDem);
+  const midDemTex = createDemTexture(midDemHalf, sizes.midDem);
+  const detailDemTex = createDemTexture(detailDemHalf, sizes.detailDem);
 
   const { canvas: baseColorCanvas, texture: baseColorTex } =
-    createColorAtlasCanvas(BASE_COLOR_SIZE);
-  const { canvas: midColorCanvas, texture: midColorTex } = createColorAtlasCanvas(MID_COLOR_SIZE);
+    createColorAtlasCanvas(sizes.baseColor);
+  const { canvas: midColorCanvas, texture: midColorTex } = createColorAtlasCanvas(sizes.midColor);
   const { canvas: detailColorCanvas, texture: detailColorTex } =
-    createColorAtlasCanvas(DETAIL_COLOR_SIZE);
+    createColorAtlasCanvas(sizes.detailColor);
 
   // The bounds keep each uninitialized ring at zero weight until its first
   // upload. Building normals for the empty 4.5 million samples stalls startup.
@@ -126,6 +121,7 @@ export function createAtlasBackingBuffers(): AtlasBackingBuffers {
   };
 
   return {
+    sizes,
     baseDemHeights,
     baseDemHalf,
     midDemHeights,
