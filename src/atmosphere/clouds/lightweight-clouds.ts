@@ -205,11 +205,11 @@ export function createLightweightClouds(count = LIGHTWEIGHT_CLOUD_COUNT): Lightw
           if (slowTime > 3 && guardLevel === 0) {
             guardLevel = 1;
             detailMesh.visible = false;
-            if (typeof document !== 'undefined') document.body.dataset.cloudMode = 'repli-detail';
+            if (typeof document !== 'undefined') document.body.dataset['cloudMode'] = 'repli-detail';
           } else if (slowTime > 6 && guardLevel === 1) {
             guardLevel = 2;
             mesh.count = Math.floor(count / 2);
-            if (typeof document !== 'undefined') document.body.dataset.cloudMode = 'repli-moiti\u00e9';
+            if (typeof document !== 'undefined') document.body.dataset['cloudMode'] = 'repli-moiti\u00e9';
           }
         }
       }
