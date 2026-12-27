@@ -273,7 +273,11 @@ export async function createFlight(
   const renderPipeline = !volumetricClouds
     ? null
     : createFlightPipeline(ctx, atmosphere, {
-        temporalEffects: !appleMobileRenderPath && !cloudVisualTest,
+        // TRAA/motion-blur (MRT velocity) is the prime suspect for the
+        // silent black frame + stalled tile streaming seen on desktop
+        // GPUs: the volumetric cloud composite, bloom and FXAA stay,
+        // temporal reprojection goes until it can be proven per-GPU.
+        temporalEffects: false,
       });
   const quality = createFlightQuality(
     (status, budget) => {
@@ -552,7 +556,6 @@ export async function createFlight(
     }
     if (volumetricStage === 'arming') {
       volumetricFrames++;
-      if (volumetricFrames === 25) directProbeMean = probeFrameMean();
       if (volumetricFrames >= 30) {
         volumetricStage = 'probing';
         volumetricFrames = 0;
@@ -574,19 +577,30 @@ export async function createFlight(
         renderPipeline.render();
         if (volumetricStage === 'probing') {
           volumetricFrames++;
-          if (volumetricFrames % 10 === 0) {
+          if (volumetricFrames % 5 === 0) {
+            // Read in the same task as the render, before presentation
+            // clears the drawing buffer. Fail-safe: volumetric stays
+            // only on positive proof of a bright frame. A black or
+            // unreadable probe counts against it, never for it — the
+            // previous abstention path validated a black screen and
+            // stalled tile streaming on desktop.
             const mean = probeFrameMean();
-            // Only trust the probe when the direct baseline was readable
-            // and bright: an unreadable canvas reads blank on both paths.
-            if (mean !== null && directProbeMean !== null && directProbeMean > 8) {
-              if (mean < 1.5) {
-                blackProbes++;
-                if (blackProbes >= 3) fallbackToLightweightClouds('black frame probe');
-              } else {
-                volumetricStage = 'on';
-              }
-            } else if (volumetricFrames >= 60) {
+            const brightThreshold =
+              directProbeMean !== null && directProbeMean > 8
+                ? Math.max(4, directProbeMean * 0.25)
+                : 8;
+            if (mean !== null && mean > brightThreshold) {
               volumetricStage = 'on';
+              console.info(
+                `[Tailfin] Volumetric clouds proven bright (probe ${mean.toFixed(1)}).`,
+              );
+            } else {
+              blackProbes++;
+              if (blackProbes >= 3 || volumetricFrames >= 90) {
+                fallbackToLightweightClouds(
+                  mean === null ? 'unreadable frame probe' : 'black frame probe',
+                );
+              }
             }
           }
         }
@@ -599,6 +613,17 @@ export async function createFlight(
     try {
       renderer.setRenderTarget(null);
       renderer.render(scene, camera);
+      // Baseline probe in the same task as the direct render: reading
+      // the canvas after presentation returns blank on WebGPU, which
+      // is why the previous baseline was unreadable and the guard
+      // abstained instead of falling back.
+      if (
+        volumetricStage === 'arming' &&
+        volumetricFrames >= 25 &&
+        directProbeMean === null
+      ) {
+        directProbeMean = probeFrameMean();
+      }
       if (directRenderFailures > 0) {
         console.info(
           `[Tailfin WebGPU recovery] Direct scene rendering recovered after ${directRenderFailures} failed frame(s).`,
