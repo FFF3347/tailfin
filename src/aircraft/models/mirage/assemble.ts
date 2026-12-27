@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { Fn, clamp, float, mix, positionLocal, pow, sin, uniform, vec3, vec4 } from 'three/tsl';
 import { airlinerRig } from '../a350/paint';
 import type { Airframe, AssemblyContext } from '../../runtime';
 
@@ -345,6 +346,50 @@ export async function assemble({
   rotorR.name = 'Rotor_R';
   body.add(rotorL, rotorR);
 
+
+  // Afterburner flame, procedural and sober: in daylight a dry military
+  // engine shows almost nothing, so the plume only appears in reheat
+  // (throttle above ~0.72), blue core, orange sheath, shock diamonds.
+  const flameIntensity = uniform(0);
+  const flameTime = uniform(0);
+  const flameMaterial = (core: boolean) => {
+    const mat = new THREE.MeshBasicNodeMaterial({
+      transparent: true,
+      depthWrite: false,
+      fog: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+    });
+    mat.colorNode = Fn(() => {
+      const t = clamp(positionLocal.y.div(3.2).add(0.5), 0, 1); // 0 nozzle, 1 tip
+      const flicker = sin(flameTime.mul(47).add(t.mul(14))).mul(0.08)
+        .add(sin(flameTime.mul(31).sub(t.mul(9))).mul(0.06)).add(1);
+      const diamonds = sin(t.mul(38).sub(flameTime.mul(6))).mul(0.5).add(0.5);
+      const body = pow(float(1).sub(t), core ? 1.1 : 1.7);
+      const alpha = body.mul(flameIntensity).mul(flicker)
+        .mul(core ? 0.85 : 0.4)
+        .mul(float(0.75).add(diamonds.mul(core ? 0.45 : 0.2)));
+      const hot = core ? vec3(0.75, 0.88, 1) : vec3(1, 0.72, 0.38);
+      const cool = core ? vec3(0.25, 0.45, 1) : vec3(1, 0.32, 0.08);
+      return vec4(mix(hot, cool, t), alpha);
+    })();
+    return mat;
+  };
+  const flameGroup = new THREE.Group();
+  flameGroup.name = 'AfterburnerFlame';
+  const sheath = new THREE.Mesh(new THREE.ConeGeometry(0.4, 3.2, 24, 1, true), flameMaterial(false));
+  sheath.rotation.x = Math.PI / 2;
+  sheath.position.z = 1.6;
+  const coreCone = new THREE.Mesh(new THREE.ConeGeometry(0.24, 3.2, 20, 1, true), flameMaterial(true));
+  coreCone.rotation.x = Math.PI / 2;
+  coreCone.position.z = 1.6;
+  const flameLight = new THREE.PointLight(0xff8c3a, 0, 14, 2);
+  flameLight.position.z = 0.8;
+  flameGroup.add(sheath, coreCone, flameLight);
+  flameGroup.position.set(0, 0, 7.18);
+  flameGroup.visible = false;
+  body.add(flameGroup);
+
   body.traverse((object) => {
     if (object instanceof THREE.Mesh) {
       object.castShadow = true;
@@ -352,11 +397,21 @@ export async function assemble({
     }
   });
 
+  sheath.castShadow = sheath.receiveShadow = false;
+  coreCone.castShadow = coreCone.receiveShadow = false;
   const rig = airlinerRig(card.model, card.tag);
-  const update = () => {
+  let reheat = 0;
+  const update = (telemetry?: { throttle: number }, dt = 0, elapsed = 0) => {
     const cockpit = params.cameraMode === 'cockpit';
     deck.visible = cockpit;
     body.visible = !cockpit;
+    const target = telemetry ? THREE.MathUtils.smoothstep(telemetry.throttle, 0.72, 1) : 0;
+    reheat += (target - reheat) * Math.min(1, dt * 6 + (dt === 0 ? 1 : 0));
+    flameIntensity.value = reheat;
+    flameTime.value = elapsed;
+    flameGroup.visible = reheat > 0.02;
+    flameGroup.scale.set(0.85 + reheat * 0.3, 0.85 + reheat * 0.3, 0.45 + reheat * 0.85);
+    flameLight.intensity = reheat * 26;
   };
   update();
   return { root, exterior: body, rig, update };

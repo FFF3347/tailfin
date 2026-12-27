@@ -493,6 +493,7 @@ export function createAtmosphereClouds(
       style: currentStyle,
       elapsed: input.elapsed,
       sunElevation: input.sunElevation,
+      sunAzimuth: input.sunAzimuth,
     });
     rig.maybeRebuildSkyPMREM(weatherKey, input.sunElevation, input.sunAzimuth, input.elapsed);
   };
