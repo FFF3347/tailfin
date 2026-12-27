@@ -39,17 +39,57 @@ function skinTexture(base: string, blotch: string, line: string) {
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
-function screenTexture(kind: number) {
-  const c = document.createElement('canvas'); c.width = c.height = 256;
-  const g = c.getContext('2d')!;
-  g.fillStyle = '#06181d'; g.fillRect(0,0,256,256);
-  g.strokeStyle = '#39d8b4'; g.fillStyle = '#39d8b4'; g.lineWidth = 3; g.font = 'bold 26px monospace';
-  if (kind===0){ g.beginPath(); g.moveTo(20,150); g.lineTo(110,150); g.lineTo(128,128); g.lineTo(146,150); g.lineTo(236,150); g.stroke();
-    g.beginPath(); g.arc(128,128,86,0,6.3); g.stroke(); g.fillText('HDG 090',62,52); g.fillText('IAS 873',62,228); }
-  else if (kind===1){ for(let i=0;i<5;i++){ g.strokeRect(24,24+i*44,208,32); g.fillRect(28,28+i*44,60+i*28,24);} g.fillText('ENG OK',70,246); }
-  else { g.beginPath(); g.arc(128,128,92,0,6.3); g.stroke(); g.beginPath(); g.moveTo(128,128); g.lineTo(190,70); g.stroke();
-    g.fillText('ALT 1500',58,52); g.fillText('M 0.92',82,228); }
-  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; return tex;
+type CockpitTelemetry = { headingDeg:number; iasKt:number; altFt:number; vsiFpm:number; pitchDeg:number; rollDeg:number; throttle:number; rpm:number; gLoad:number; aoaDeg:number };
+const pad3=(n:number)=>String(Math.round(((n%360)+360)%360)).padStart(3,'0');
+function makeScreen(kind:number){
+  const c=document.createElement('canvas'); c.width=c.height=256;
+  const g=c.getContext('2d')!;
+  const tex=new THREE.CanvasTexture(c); tex.colorSpace=THREE.SRGBColorSpace;
+  const draw=(t?:CockpitTelemetry)=>{
+    const hdg=t?.headingDeg??0, ias=Math.round((t?.iasKt??0)*1.852), alt=Math.round(t?.altFt??0);
+    g.fillStyle='#06181d'; g.fillRect(0,0,256,256);
+    g.strokeStyle='#39d8b4'; g.fillStyle='#39d8b4'; g.lineWidth=3; g.font='bold 25px monospace';
+    if(kind===0){
+      g.save(); g.translate(128,128); g.rotate(-(t?.rollDeg??0)*Math.PI/180);
+      const py=Math.max(-60,Math.min(60,(t?.pitchDeg??0)*2));
+      g.fillStyle='#123a52'; g.fillRect(-110,-110+py,220,110-py);
+      g.fillStyle='#3a2c18'; g.fillRect(-110,py,220,110-py);
+      g.strokeStyle='#e8f6ff'; g.beginPath(); g.moveTo(-110,py); g.lineTo(110,py); g.stroke(); g.restore();
+      g.strokeStyle='#ffe14d'; g.lineWidth=4; g.beginPath(); g.moveTo(78,128); g.lineTo(112,128); g.lineTo(128,142); g.lineTo(144,128); g.lineTo(178,128); g.stroke();
+      g.fillStyle='#39d8b4'; g.fillText('HDG '+pad3(hdg),58,40); g.fillText('IAS '+ias,58,238);
+    } else if(kind===1){
+      const thr=Math.round((t?.throttle??0)*100), rpm=Math.round(t?.rpm??0);
+      g.fillText('THR '+thr+'%',58,52); g.strokeRect(28,70,200,26); g.fillRect(32,74,192*(t?.throttle??0),18);
+      g.fillText('RPM '+rpm,58,140); g.fillText('G '+(t?.gLoad??1).toFixed(1),58,188);
+      g.fillText('AOA '+(t?.aoaDeg??0).toFixed(0),58,236);
+    } else {
+      g.beginPath(); g.arc(128,128,92,0,6.3); g.stroke();
+      for(let i=0;i<12;i++){const a=i*Math.PI/6; g.beginPath(); g.moveTo(128+Math.sin(a)*78,128-Math.cos(a)*78); g.lineTo(128+Math.sin(a)*92,128-Math.cos(a)*92); g.stroke();}
+      const a=hdg*Math.PI/180; g.strokeStyle='#ffe14d'; g.beginPath(); g.moveTo(128,128); g.lineTo(128+Math.sin(a)*84,128-Math.cos(a)*84); g.stroke();
+      g.fillStyle='#39d8b4'; g.fillText('ALT '+alt,48,40); g.fillText('VS '+Math.round(t?.vsiFpm??0),48,238);
+    }
+    tex.needsUpdate=true;
+  };
+  draw(); return {tex,draw};
+}
+function makeHud(){
+  const c=document.createElement('canvas'); c.width=c.height=256;
+  const g=c.getContext('2d')!;
+  const tex=new THREE.CanvasTexture(c); tex.colorSpace=THREE.SRGBColorSpace;
+  const draw=(t?:CockpitTelemetry)=>{
+    g.clearRect(0,0,256,256); g.strokeStyle='#52ff8a'; g.fillStyle='#52ff8a'; g.lineWidth=3; g.font='bold 22px monospace';
+    g.save(); g.translate(128,128); g.rotate(-(t?.rollDeg??0)*Math.PI/180);
+    const py=Math.max(-50,Math.min(50,(t?.pitchDeg??0)*2));
+    for(const dy of [-40,0,40]){ g.beginPath(); g.moveTo(-62,py+dy); g.lineTo(-22,py+dy); g.moveTo(22,py+dy); g.lineTo(62,py+dy); g.stroke(); }
+    g.restore();
+    g.beginPath(); g.arc(128,128,13,0,6.3); g.stroke();
+    g.beginPath(); g.moveTo(96,128); g.lineTo(115,128); g.moveTo(141,128); g.lineTo(160,128); g.moveTo(128,104); g.lineTo(128,115); g.stroke();
+    g.fillText(pad3(t?.headingDeg??0),104,34);
+    g.fillText(String(Math.round((t?.iasKt??0)*1.852)),8,134);
+    g.fillText(String(Math.round(t?.altFt??0)),178,134);
+    tex.needsUpdate=true;
+  };
+  draw(); return {tex,draw};
 }
 
 /** Flat extruded plate from 2D points; gives wings/fin real thickness. */
@@ -262,7 +302,17 @@ export async function assemble({
   helmet.name = 'PilotHelmet'; helmet.position.set(0, 0.98, -3.38); body.add(helmet);
   const visor = new THREE.Mesh(new THREE.SphereGeometry(0.145, 18, 12, -0.7, 1.4, 1.1, 0.9),
     material('Visor', 0x1a2c38, 0.7, 0.15));
-  visor.name = 'PilotVisor'; visor.position.copy(helmet.position); visor.rotation.y = Math.PI; body.add(visor);
+  visor.name = 'PilotVisor'; visor.position.copy(helmet.position); body.add(visor);
+  const helmetStripe = new THREE.Mesh(new THREE.TorusGeometry(0.157, 0.018, 8, 24), material('HelmetStripe', 0x24457e, 0.2, 0.5));
+  helmetStripe.name='PilotHelmetStripe'; helmetStripe.position.copy(helmet.position); helmetStripe.rotation.y=Math.PI/2; body.add(helmetStripe);
+  const mask = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.16, 12), material('OxygenMask', 0x2e3438, 0.1, 0.8));
+  mask.name='PilotMask'; mask.position.set(0,0.9,-3.52); mask.rotation.x=-Math.PI/2.4; body.add(mask);
+  for (const side of [-1,1] as const) {
+    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.065,0.34,4,10), pilotMat);
+    arm.name='PilotArm'; arm.position.set(side*0.24,0.62,-3.42); arm.rotation.set(0.9,0,side*0.5); body.add(arm);
+    const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.085,0.4,4,10), pilotMat);
+    leg.name='PilotLeg'; leg.position.set(side*0.14,0.34,-3.55); leg.rotation.x=Math.PI/2.25; body.add(leg);
+  }
   const seatBack = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.85, 0.16),
     material('Seat', 0x2c3138, 0.1, 0.85));
   seatBack.name = 'EjectionSeat'; seatBack.position.set(0, 0.62, -3.02); seatBack.rotation.x = 0.16; body.add(seatBack);
@@ -304,6 +354,8 @@ export async function assemble({
 
   const cockpitCanopy = canopy.clone();
   cockpitCanopy.scale.multiplyScalar(0.985);
+  cockpitCanopy.material = new THREE.MeshBasicMaterial({ color: 0x9fd4e8, transparent: true, opacity: 0.05, depthWrite: false, side: THREE.DoubleSide });
+  cockpitCanopy.name = 'CockpitCanopyGlass';
   deck.add(cockpitCanopy);
   const seat = new THREE.Mesh(
     new THREE.BoxGeometry(0.46, 0.76, 0.52),
@@ -316,16 +368,12 @@ export async function assemble({
   // side consoles, stick and throttle, canopy frame and nose ahead.
   const panelMat = material('CockpitPanel', 0x20262c, 0.2, 0.72);
   const consoleMat = material('CockpitConsole', 0x2b333b, 0.2, 0.68);
-  const screenMats = [0,1,2].map((k)=>new THREE.MeshBasicMaterial({ map: screenTexture(k) }));
+  const screens = [0,1,2].map((k)=>makeScreen(k));
+  const screenMats = screens.map((sc)=>new THREE.MeshBasicMaterial({ map: sc.tex }));
   const screenMat = screenMats[0]!;
   screenMat.name = 'CockpitScreen';
-  const hudMat = new THREE.MeshBasicMaterial({
-    color: 0x7fd8c9,
-    transparent: true,
-    opacity: 0.22,
-    side: THREE.DoubleSide,
-    depthWrite: false,
-  });
+  const hud = makeHud();
+  const hudMat = new THREE.MeshBasicMaterial({ map: hud.tex, transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthWrite: false });
   hudMat.name = 'CockpitHudGlass';
   const addBox = (
     name: string,
@@ -367,15 +415,20 @@ export async function assemble({
   addBox('CockpitHudFrameTop', [0.38, 0.03, 0.03], [0, 1.24, -4.1], panelMat);
   addBox('CockpitHudFrameL', [0.03, 0.32, 0.03], [-0.18, 1.08, -4.08], panelMat);
   addBox('CockpitHudFrameR', [0.03, 0.32, 0.03], [0.18, 1.08, -4.08], panelMat);
-  addBox('CockpitConsoleL', [0.2, 0.16, 1.15], [-0.46, 0.42, -3.35], consoleMat);
-  addBox('CockpitConsoleR', [0.2, 0.16, 1.15], [0.46, 0.42, -3.35], consoleMat);
-  const throttleLever = addBox('CockpitThrottle', [0.07, 0.16, 0.22], [-0.46, 0.56, -3.55], panelMat, -0.35);
+  addBox('CockpitConsoleL', [0.24, 0.2, 1.25], [-0.44, 0.56, -3.38], consoleMat);
+  addBox('CockpitConsoleR', [0.24, 0.2, 1.25], [0.44, 0.56, -3.38], consoleMat);
+  const throttleLever = addBox('CockpitThrottle', [0.09, 0.24, 0.3], [-0.44, 0.74, -3.6], material('ThrottleGrip',0xb03030,0.2,0.55), -0.35);
+  for (const side of [-1,1] as const) for (let i=0;i<6;i++) {
+    const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.022,0.022,0.02,10),
+      new THREE.MeshBasicMaterial({ color: i%3===0?0xffc44d:0x39d8b4 }));
+    btn.name='ConsoleButton'; btn.position.set(side*0.44,0.67,-3.85+i*0.17); deck.add(btn);
+  }
   const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.035, 0.42, 10), panelMat);
   stick.name = 'CockpitStick';
-  stick.position.set(0, 0.42, -3.45);
+  stick.position.set(0, 0.5, -3.48);
   stick.rotation.x = 0.22;
   deck.add(stick);
-  addBox('CockpitStickGrip', [0.07, 0.16, 0.09], [0, 0.64, -3.5], panelMat, 0.22);
+  const stickGrip = addBox('CockpitStickGrip', [0.09, 0.22, 0.12], [0, 0.74, -3.53], material('StickGrip',0x15181c,0.15,0.7), 0.22);
   for (const side of [-1, 1] as const) {
     const arch = addBox(
       side < 0 ? 'CanopyFrameL' : 'CanopyFrameR',
@@ -499,7 +552,8 @@ export async function assemble({
   coreCone.castShadow = coreCone.receiveShadow = false;
   const rig = airlinerRig(card.model, card.tag);
   let reheat = 0;
-  const update = (telemetry?: { throttle: number }, dt = 0, elapsed = 0) => {
+  let lastDraw = -1;
+  const update = (telemetry?: CockpitTelemetry, dt = 0, elapsed = 0) => {
     const cockpit = params.cameraMode === 'cockpit';
     deck.visible = cockpit;
     body.visible = !cockpit;
@@ -511,7 +565,17 @@ export async function assemble({
     flameGroup.scale.set(0.85 + reheat * 0.3, 0.85 + reheat * 0.3, 0.45 + reheat * 0.85);
     flameLight.intensity = reheat * 26;
     throttleLever.rotation.x = -0.55 + (telemetry?.throttle ?? 0) * 0.75;
-    stick.rotation.x = 0.22 - (telemetry?.throttle ?? 0) * 0.08;
+    throttleLever.position.z = -3.72 + (telemetry?.throttle ?? 0) * 0.28;
+    const stickPitch = 0.22 + THREE.MathUtils.clamp((telemetry?.pitchDeg ?? 0) / 40, -0.4, 0.4);
+    const stickRoll = THREE.MathUtils.clamp(-(telemetry?.rollDeg ?? 0) / 90, -0.45, 0.45);
+    stick.rotation.set(stickPitch, 0, stickRoll);
+    stickGrip.rotation.set(stickPitch, 0, stickRoll);
+    stickGrip.position.set(Math.sin(stickRoll) * -0.28, 0.74, -3.53 - Math.sin(stickPitch - 0.22) * 0.28);
+    if (cockpit && telemetry && elapsed - lastDraw > 0.25) {
+      lastDraw = elapsed;
+      for (const sc of screens) sc.draw(telemetry);
+      hud.draw(telemetry);
+    }
     nozzleMat.emissiveIntensity = reheat * 1.6;
   };
   update();
