@@ -10,8 +10,8 @@ describe('terrain runtime memory budget', () => {
       resolveTileRuntimeBudget({ maxTouchPoints: 5, viewportWidth: 390, viewportHeight: 844 }),
     ).toEqual({
       maxConcurrentRequests: 2,
-      demCacheEntries: 128,
-      colorCacheEntries: 384,
+      demCacheEntries: 96,
+      colorCacheEntries: 256,
     });
   });
 
@@ -21,14 +21,14 @@ describe('terrain runtime memory budget', () => {
       midDem: 512,
       detailDem: 768,
       baseColor: 1024,
-      midColor: 2048,
-      detailColor: 2048,
+      midColor: 1536,
+      detailColor: 1536,
     });
     expect(resolveAtlasSizes(false).detailColor).toBe(4096);
     const apple = resolveAtlasSizes(true);
     const canvasMb =
       ((apple.baseColor ** 2 + apple.midColor ** 2 + apple.detailColor ** 2) * 4) / 1e6;
-    expect(canvasMb).toBeLessThan(40);
+    expect(canvasMb).toBeLessThan(24);
   });
 
   it('bounds decoded tile retention on compact touch screens', () => {
@@ -40,7 +40,7 @@ describe('terrain runtime memory budget', () => {
     // 256x256 RGBA colour tiles + Float32 DEM tiles, worst case retained.
     const retainedMb =
       (budget.colorCacheEntries * 256 * 256 * 4 + budget.demCacheEntries * 256 * 256 * 4) / 1e6;
-    expect(retainedMb).toBeLessThan(140);
+    expect(retainedMb).toBeLessThan(100);
   });
 
   it('evicts instead of retaining the whole initial Pau tile set on compact touch', () => {
@@ -77,7 +77,7 @@ describe('terrain runtime memory budget', () => {
       viewportWidth: 1440,
       viewportHeight: 900,
     });
-    expect(budget.maxConcurrentRequests).toBe(24);
+    expect(budget.maxConcurrentRequests).toBe(8);
     expect(budget.demCacheEntries).toBe(896);
     expect(budget.colorCacheEntries).toBe(1600);
   });

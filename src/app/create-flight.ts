@@ -69,7 +69,18 @@ export async function createFlight(
     viewportControls.setLoadingProgress(Math.min(0.78, ratio));
   };
 
-  const atmosphere = createAtmosphereClouds(scene, renderer, params, appleMobileRenderPath);
+  // Visible clouds on every platform: the volumetric composite only lives
+  // in the post pipeline, which stays off after silent black-screen failures,
+  // so PC showed a clear sky while still allocating volumetric textures.
+  // Instanced lightweight clouds restore cumulus in direct render; the
+  // volumetric path remains opt-in via ?cloud-test=1.
+  const atmosphere = createAtmosphereClouds(
+    scene,
+    renderer,
+    params,
+    !cloudVisualTest,
+    appleMobileRenderPath ? 64 : 160,
+  );
   disposables.add(() => atmosphere.dispose());
 
   await yieldToMain();
@@ -256,12 +267,9 @@ export async function createFlight(
   // Do not allocate the post-processing/cloud-composite render targets on
   // Apple mobile while those passes are disabled: unused GPU memory is
   // exactly what gets the Safari tab killed on iPhone.
-  const renderPipeline =
-    appleMobileRenderPath && !cloudVisualTest
-      ? null
-      : createFlightPipeline(ctx, atmosphere, {
-          temporalEffects: !appleMobileRenderPath && !cloudVisualTest,
-        });
+  const renderPipeline = !cloudVisualTest
+    ? null
+    : createFlightPipeline(ctx, atmosphere, { temporalEffects: false });
   const quality = createFlightQuality(
     (status, budget) => {
       terrain.setCityBudget(
@@ -278,7 +286,7 @@ export async function createFlight(
       // Balanced triples the pixel budget and re-enables city buildings;
       // on iPhone that is exactly the memory spike that kills the tab a
       // few seconds in. Auto stays at Performance on Apple mobile.
-      maxAutoLevel: appleMobileRenderPath ? 'performance' : undefined,
+      maxAutoLevel: appleMobileRenderPath ? 'performance' : 'balanced',
     },
   );
   let strikes = 0;

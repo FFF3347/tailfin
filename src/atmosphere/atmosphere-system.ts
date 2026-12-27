@@ -61,6 +61,7 @@ export function createAtmosphereClouds(
   renderer: THREE.WebGPURenderer,
   initialParams: Partial<FlightSettings> = {},
   lightweightCloudLayer = false,
+  lightweightCloudCount?: number,
 ): ExtendedAtmosphereCloudsHandle {
   const disposables = new DisposableBag();
   const group = new THREE.Group();
@@ -158,7 +159,7 @@ export function createAtmosphereClouds(
     uniforms,
     initStyle.rainIntensity,
   );
-  const lightweightClouds = lightweightCloudLayer ? createLightweightClouds() : null;
+  const lightweightClouds = lightweightCloudLayer ? createLightweightClouds(lightweightCloudCount) : null;
   if (lightweightClouds) {
     group.add(lightweightClouds.group);
     disposables.add(() => lightweightClouds.dispose());

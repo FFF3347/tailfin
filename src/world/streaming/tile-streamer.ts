@@ -39,11 +39,13 @@ export function resolveTileRuntimeBudget(input: {
     ? // Decoded tiles are 256x256 RGBA (colour) or Float32 (DEM): the old
       // 1280/320 caps retained up to ~420 MB of decoded tiles, which is
       // what killed the iPhone tab ~30 s in as the detail ring filled.
-      // 384/128 caps retention near ~128 MB; evicted tiles repaint from
+      // 256/96 caps retention near ~92 MB; evicted tiles repaint from
       // the disk cache. Two parallel decodes halve the upload spike.
-      { maxConcurrentRequests: 2, demCacheEntries: 128, colorCacheEntries: 384 }
+      { maxConcurrentRequests: 2, demCacheEntries: 96, colorCacheEntries: 256 }
     : {
-        maxConcurrentRequests: MAX_CONCURRENT_REQUESTS,
+        // 24 parallel decodes spiked frame time on PC (~15 FPS field report);
+        // 8 keeps streaming ahead of the aircraft without upload storms.
+        maxConcurrentRequests: Math.min(MAX_CONCURRENT_REQUESTS, 8),
         demCacheEntries: DEM_CACHE_MAX_ENTRIES,
         colorCacheEntries: COLOR_CACHE_MAX_ENTRIES,
       };

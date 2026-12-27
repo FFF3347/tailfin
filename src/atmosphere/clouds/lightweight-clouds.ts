@@ -11,7 +11,7 @@ import type { WeatherStyle } from '@/contracts';
  * of flattened soft ellipsoids restores visible cumulus at negligible cost:
  * no render target, no raymarch, no temporal history.
  */
-export const LIGHTWEIGHT_CLOUD_COUNT = 90;
+export const LIGHTWEIGHT_CLOUD_COUNT = 64;
 const FIELD_RADIUS_M = 38_000;
 const GRID_SNAP_M = 4_000;
 
@@ -33,7 +33,7 @@ export interface LightweightClouds {
   dispose(): void;
 }
 
-export function createLightweightClouds(): LightweightClouds {
+export function createLightweightClouds(count = LIGHTWEIGHT_CLOUD_COUNT): LightweightClouds {
   const group = new THREE.Group();
   group.name = 'LightweightClouds';
   const geometry = new THREE.SphereGeometry(1, 10, 7);
@@ -44,7 +44,7 @@ export function createLightweightClouds(): LightweightClouds {
     depthWrite: false,
     fog: false,
   });
-  const mesh = new THREE.InstancedMesh(geometry, material, LIGHTWEIGHT_CLOUD_COUNT);
+  const mesh = new THREE.InstancedMesh(geometry, material, count);
   mesh.name = 'LightweightCloudPuffs';
   mesh.frustumCulled = false;
   mesh.renderOrder = 4;
@@ -54,7 +54,7 @@ export function createLightweightClouds(): LightweightClouds {
   const position = new THREE.Vector3();
   const quaternion = new THREE.Quaternion();
   const scale = new THREE.Vector3();
-  const seeds = Array.from({ length: LIGHTWEIGHT_CLOUD_COUNT }, (_, index) => {
+  const seeds = Array.from({ length: count }, (_, index) => {
     const angle = seeded(index, 1) * Math.PI * 2;
     const radius = 2_500 + Math.sqrt(seeded(index, 2)) * FIELD_RADIUS_M;
     return {

@@ -91,7 +91,7 @@ export interface AtlasSizes {
  */
 export function resolveAtlasSizes(appleMobile: boolean): AtlasSizes {
   return appleMobile
-    ? { baseDem: 512, midDem: 512, detailDem: 768, baseColor: 1024, midColor: 2048, detailColor: 2048 }
+    ? { baseDem: 512, midDem: 512, detailDem: 768, baseColor: 1024, midColor: 1536, detailColor: 1536 }
     : {
         baseDem: BASE_DEM_SIZE,
         midDem: MID_DEM_SIZE,
