@@ -293,6 +293,7 @@ export interface AtmosphereCloudsHandle {
     sceneDepthTexture?: THREE.Texture | null,
   ): void;
   setCloudBudget(budget: CloudBudget): void;
+  setLightweightCloudsVisible?(visible: boolean): void;
   resetTemporalHistory?(): void;
   shiftOrigin(shiftX: number, shiftZ: number): void;
   resetWeatherOrigin(aircraft: THREE.Vector3, lat: number, lon: number): void;

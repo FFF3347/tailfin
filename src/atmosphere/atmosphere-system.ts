@@ -159,11 +159,13 @@ export function createAtmosphereClouds(
     uniforms,
     initStyle.rainIntensity,
   );
-  const lightweightClouds = lightweightCloudLayer ? createLightweightClouds(lightweightCloudCount) : null;
-  if (lightweightClouds) {
-    group.add(lightweightClouds.group);
-    disposables.add(() => lightweightClouds.dispose());
-  }
+  // Instanced layer always exists: it is the iPhone path and the desktop
+  // fallback if the volumetric pipeline ever presents a black frame.
+  // Hidden while volumetric clouds are active on desktop.
+  const lightweightClouds = createLightweightClouds(lightweightCloudCount);
+  lightweightClouds.group.visible = lightweightCloudLayer;
+  group.add(lightweightClouds.group);
+  disposables.add(() => lightweightClouds.dispose());
   scene.add(group);
   disposables.add(() => {
     scene.remove(group);
@@ -486,7 +488,7 @@ export function createAtmosphereClouds(
       weatherChangedJump,
     );
 
-    lightweightClouds?.update({
+    if (lightweightClouds.group.visible) lightweightClouds.update({
       cameraPos: _camPos,
       active: cloudsActive,
       coverage: input.cloudCoverage,
@@ -513,6 +515,9 @@ export function createAtmosphereClouds(
     updateCloudPass,
     setCloudBudget(budget) {
       if (temporalNode) temporalNode.budget = budget;
+    },
+    setLightweightCloudsVisible(visible) {
+      lightweightClouds.group.visible = visible;
     },
     resetTemporalHistory,
     shiftOrigin,

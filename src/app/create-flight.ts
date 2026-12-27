@@ -69,16 +69,19 @@ export async function createFlight(
     viewportControls.setLoadingProgress(Math.min(0.78, ratio));
   };
 
-  // Visible clouds on every platform: the volumetric composite only lives
-  // in the post pipeline, which stays off after silent black-screen failures,
-  // so PC showed a clear sky while still allocating volumetric textures.
-  // Instanced lightweight clouds restore cumulus in direct render; the
-  // volumetric path remains opt-in via ?cloud-test=1.
+  // Volumetric clouds are the desktop default again (initial quality).
+  // Apple mobile keeps the lightweight instanced layer and never allocates
+  // volumetric textures/cascades (iPhone V2 memory budget). ?clouds=light
+  // forces the instanced layer on desktop; ?cloud-test=1 forces volumetric.
+  const volumetricClouds =
+    cloudVisualTest ||
+    (!appleMobileRenderPath &&
+      new URLSearchParams(window.location.search).get('clouds') !== 'light');
   const atmosphere = createAtmosphereClouds(
     scene,
     renderer,
     params,
-    !cloudVisualTest,
+    !volumetricClouds,
     appleMobileRenderPath ? 64 : 160,
   );
   disposables.add(() => atmosphere.dispose());
@@ -267,9 +270,11 @@ export async function createFlight(
   // Do not allocate the post-processing/cloud-composite render targets on
   // Apple mobile while those passes are disabled: unused GPU memory is
   // exactly what gets the Safari tab killed on iPhone.
-  const renderPipeline = !cloudVisualTest
+  const renderPipeline = !volumetricClouds
     ? null
-    : createFlightPipeline(ctx, atmosphere, { temporalEffects: false });
+    : createFlightPipeline(ctx, atmosphere, {
+        temporalEffects: !appleMobileRenderPath && !cloudVisualTest,
+      });
   const quality = createFlightQuality(
     (status, budget) => {
       terrain.setCityBudget(
@@ -489,8 +494,44 @@ export async function createFlight(
   // the exception-based fallback below while leaving the HUD and audio operational.
   // Re-enable optional GPU passes only after the base scene is visibly rendering.
   let cityLightingEnabled = !appleMobileRenderPath;
-  let cloudPassEnabled = cloudVisualTest;
-  let postPipelineEnabled = cloudVisualTest;
+  // Staged activation: direct render first, volumetric pipeline after the
+  // base scene is visibly rendering, with a black-frame probe and an
+  // automatic fallback to the instanced clouds (see render()).
+  let cloudPassEnabled = false;
+  let postPipelineEnabled = false;
+  let volumetricStage = volumetricClouds && renderPipeline ? 'arming' : 'off';
+  let volumetricFrames = 0;
+  let directProbeMean: number | null = null;
+  let blackProbes = 0;
+  const probeCanvas =
+    typeof document === 'undefined' ? null : document.createElement('canvas');
+  if (probeCanvas) {
+    probeCanvas.width = 32;
+    probeCanvas.height = 18;
+  }
+  const probeFrameMean = (): number | null => {
+    if (!probeCanvas) return null;
+    try {
+      const g = probeCanvas.getContext('2d', { willReadFrequently: true });
+      if (!g) return null;
+      g.drawImage(canvas, 0, 0, probeCanvas.width, probeCanvas.height);
+      const data = g.getImageData(0, 0, probeCanvas.width, probeCanvas.height).data;
+      let sum = 0;
+      for (let i = 0; i < data.length; i += 4) sum += data[i]! + data[i + 1]! + data[i + 2]!;
+      return sum / (data.length / 4) / 3;
+    } catch {
+      return null;
+    }
+  };
+  const fallbackToLightweightClouds = (reason: string) => {
+    volumetricStage = 'fallback';
+    cloudPassEnabled = false;
+    postPipelineEnabled = false;
+    atmosphere.setLightweightCloudsVisible?.(true);
+    console.warn(
+      `[Tailfin] Volumetric clouds disabled (${reason}); instanced clouds restored.`,
+    );
+  };
   // A transient direct-render exception must not permanently disable the only
   // remaining render path. Retry on the next frame and report recovery once.
   let directRenderFailures = 0;
@@ -509,21 +550,50 @@ export async function createFlight(
         reportRenderFallback('city lighting', error);
       }
     }
+    if (volumetricStage === 'arming') {
+      volumetricFrames++;
+      if (volumetricFrames === 25) directProbeMean = probeFrameMean();
+      if (volumetricFrames >= 30) {
+        volumetricStage = 'probing';
+        volumetricFrames = 0;
+        cloudPassEnabled = true;
+        postPipelineEnabled = true;
+        console.info('[Tailfin] Volumetric clouds enabled on desktop.');
+      }
+    }
     if (cloudPassEnabled) {
       try {
         atmosphere.updateCloudPass?.(renderer, camera, null);
       } catch (error) {
-        cloudPassEnabled = false;
         reportRenderFallback('volumetric cloud pass', error);
+        fallbackToLightweightClouds('cloud pass exception');
       }
     }
     if (postPipelineEnabled && renderPipeline) {
       try {
         renderPipeline.render();
+        if (volumetricStage === 'probing') {
+          volumetricFrames++;
+          if (volumetricFrames % 10 === 0) {
+            const mean = probeFrameMean();
+            // Only trust the probe when the direct baseline was readable
+            // and bright: an unreadable canvas reads blank on both paths.
+            if (mean !== null && directProbeMean !== null && directProbeMean > 8) {
+              if (mean < 1.5) {
+                blackProbes++;
+                if (blackProbes >= 3) fallbackToLightweightClouds('black frame probe');
+              } else {
+                volumetricStage = 'on';
+              }
+            } else if (volumetricFrames >= 60) {
+              volumetricStage = 'on';
+            }
+          }
+        }
         return;
       } catch (error) {
-        postPipelineEnabled = false;
         reportRenderFallback('post-processing pipeline', error);
+        fallbackToLightweightClouds('pipeline exception');
       }
     }
     try {
