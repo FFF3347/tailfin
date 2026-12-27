@@ -69,14 +69,16 @@ export async function createFlight(
     viewportControls.setLoadingProgress(Math.min(0.78, ratio));
   };
 
-  // Volumetric clouds are the desktop default again (initial quality).
-  // Apple mobile keeps the lightweight instanced layer and never allocates
-  // volumetric textures/cascades (iPhone V2 memory budget). ?clouds=light
-  // forces the instanced layer on desktop; ?cloud-test=1 forces volumetric.
+  // Volumetric clouds everywhere, iPhone included (Fred's measured-risk
+  // choice after the hybrid instanced layer disappointed): Apple mobile
+  // runs the raymarch at a strongly reduced scale/steps/texture budget
+  // (see quality override below, cloud-noise, cloud-volume, raymarch
+  // shader), staged activation + black-frame probe + FPS guard fall back
+  // to the hybrid instanced layer automatically. ?clouds=light forces
+  // the instanced layer; ?cloud-test=1 forces volumetric QA weather.
   const volumetricClouds =
     cloudVisualTest ||
-    (!appleMobileRenderPath &&
-      new URLSearchParams(window.location.search).get('clouds') !== 'light');
+    new URLSearchParams(window.location.search).get('clouds') !== 'light';
   const atmosphere = createAtmosphereClouds(
     scene,
     renderer,
@@ -284,8 +286,15 @@ export async function createFlight(
       terrain.setCityBudget(
         status.level === 'performance' ? 0 : status.level === 'balanced' ? 7 : 13,
       );
-      atmosphere.setCloudBudget(budget.clouds);
-      viewportControls.setRenderBudget(budget.screen);
+      if (appleMobileRenderPath) {
+        // Fund the iPhone raymarch from the screen/cloud budgets: fewer
+        // shaded pixels, cloud raw edge 256, resolve/history 480.
+        atmosphere.setCloudBudget({ scale: 0.18, raw: 256, resolve: 480 });
+        viewportControls.setRenderBudget({ pixels: 320_000, minDpr: 0.5, maxDpr: 0.55 });
+      } else {
+        atmosphere.setCloudBudget(budget.clouds);
+        viewportControls.setRenderBudget(budget.screen);
+      }
       callbacks?.onQuality?.(status);
     },
     callbacks?.initialQuality,
@@ -475,7 +484,14 @@ export async function createFlight(
       const totalTiles = stats.baseTilesLoaded + stats.detailTilesLoaded;
       if (totalTiles !== lastReportedTileCount) {
         lastReportedTileCount = totalTiles;
-        ctx.setTelemetryExtra({ entities: totalTiles, entityLabel: 'earth tiles' });
+        ctx.setTelemetryExtra({
+          entities: totalTiles,
+          entityLabel: `tuiles · nuages ${
+            typeof document !== 'undefined'
+              ? (document.body.dataset['cloudMode'] ?? 'hybride')
+              : 'hybride'
+          }`,
+        });
       }
     }
   };
@@ -507,6 +523,8 @@ export async function createFlight(
   let volumetricFrames = 0;
   let directProbeMean: number | null = null;
   let blackProbes = 0;
+  let lastVolumetricFrameMs = 0;
+  let slowVolumetricMs = 0;
   const probeCanvas =
     typeof document === 'undefined' ? null : document.createElement('canvas');
   if (probeCanvas) {
@@ -527,8 +545,13 @@ export async function createFlight(
       return null;
     }
   };
+  const setCloudMode = (mode: string) => {
+    if (typeof document !== 'undefined') document.body.dataset['cloudMode'] = mode;
+  };
+  setCloudMode(volumetricClouds ? 'volumetrique-armement' : 'hybride');
   const fallbackToLightweightClouds = (reason: string) => {
     volumetricStage = 'fallback';
+    setCloudMode('repli-hybride');
     cloudPassEnabled = false;
     postPipelineEnabled = false;
     atmosphere.setLightweightCloudsVisible?.(true);
@@ -561,7 +584,7 @@ export async function createFlight(
         volumetricFrames = 0;
         cloudPassEnabled = true;
         postPipelineEnabled = true;
-        console.info('[Tailfin] Volumetric clouds enabled on desktop.');
+        console.info('[Tailfin] Volumetric clouds enabled (staged).');
       }
     }
     if (cloudPassEnabled) {
@@ -591,6 +614,9 @@ export async function createFlight(
                 : 8;
             if (mean !== null && mean > brightThreshold) {
               volumetricStage = 'on';
+              setCloudMode(
+                appleMobileRenderPath ? 'volumetrique-iphone' : 'volumetrique-pc',
+              );
               console.info(
                 `[Tailfin] Volumetric clouds proven bright (probe ${mean.toFixed(1)}).`,
               );
@@ -601,6 +627,24 @@ export async function createFlight(
                   mean === null ? 'unreadable frame probe' : 'black frame probe',
                 );
               }
+            }
+          }
+        }
+        if (appleMobileRenderPath && volumetricStage === 'on') {
+          // Sustained slow frames or a later black frame: drop back to
+          // the hybrid instanced layer before Safari kills the tab.
+          const nowMs = performance.now();
+          const frameMs = lastVolumetricFrameMs > 0 ? nowMs - lastVolumetricFrameMs : 16;
+          lastVolumetricFrameMs = nowMs;
+          slowVolumetricMs =
+            frameMs > 1000 / 18 ? slowVolumetricMs + frameMs : Math.max(0, slowVolumetricMs - frameMs * 0.5);
+          volumetricFrames++;
+          if (slowVolumetricMs > 4000) {
+            fallbackToLightweightClouds('sustained fps below 18 on iPhone');
+          } else if (volumetricFrames % 300 === 0) {
+            const mean = probeFrameMean();
+            if (mean === null || mean <= 4) {
+              fallbackToLightweightClouds('late black frame probe on iPhone');
             }
           }
         }

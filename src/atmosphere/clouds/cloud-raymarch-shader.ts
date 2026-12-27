@@ -29,6 +29,7 @@ import {
   vec4,
 } from 'three/tsl';
 import type * as THREE from 'three/webgpu';
+import { isAppleMobileDevice } from '@engine/three/device-capabilities';
 import {
   CLOUD_DETAIL_CUTOFF,
   EARTH_CURVATURE_FACTOR,
@@ -339,7 +340,7 @@ export function buildCloudRaymarchMaterial(
           const skipped = float(0).toVar();
           const resume = float(0).toVar();
 
-          Loop(MARCH_ITERS, () => {
+          Loop(isAppleMobileDevice() ? 80 : MARCH_ITERS, () => {
             If(
               t
                 .greaterThanEqual(tEnd)
@@ -354,10 +355,10 @@ export function buildCloudRaymarchMaterial(
             const fineStep = clamp(
               max(footprint.mul(2.6), t.mul(0.0059)),
               float(20.0),
-              float(210.0),
+              float(isAppleMobileDevice() ? 320.0 : 210.0),
             ).toConst();
             const curStep = min(
-              float(575),
+              float(isAppleMobileDevice() ? 850 : 575),
               fineStep.mul(
                 min(
                   float(2.85),
