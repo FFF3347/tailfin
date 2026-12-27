@@ -17,6 +17,41 @@ function material(name: string, color: number, metalness = 0.35, roughness = 0.4
   return value;
 }
 
+
+/** Procedural painted-metal texture: camo blotches, panel lines, rivets, stencils. Original, generated at runtime, one 512px canvas. */
+function skinTexture(base: string, blotch: string, line: string) {
+  const c = document.createElement('canvas'); c.width = c.height = 512;
+  const g = c.getContext('2d')!;
+  g.fillStyle = base; g.fillRect(0,0,512,512);
+  let seed = 7; const rnd = () => (seed = (seed*16807)%2147483647)/2147483647;
+  g.fillStyle = blotch;
+  for (let i=0;i<26;i++){ g.beginPath(); const x=rnd()*512,y=rnd()*512,r=40+rnd()*110;
+    g.ellipse(x,y,r,r*0.45,rnd()*3.2,0,6.3); g.fill(); }
+  g.strokeStyle = line; g.lineWidth = 1.4;
+  for (let i=0;i<=8;i++){ g.beginPath(); g.moveTo(i*64,0); g.lineTo(i*64,512); g.stroke();
+    g.beginPath(); g.moveTo(0,i*64); g.lineTo(512,i*64); g.stroke(); }
+  g.fillStyle = line;
+  for (let x=8;x<512;x+=16) for (let y=0;y<=512;y+=64){ g.beginPath(); g.arc(x,y,1.6,0,6.3); g.fill(); }
+  g.font = 'bold 15px monospace'; g.fillStyle = 'rgba(30,40,50,0.55)';
+  g.fillText('RESCUE', 36, 120); g.fillText('NO STEP', 330, 300); g.fillText('DANGER INTAKE', 60, 430);
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.anisotropy = 4;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+function screenTexture(kind: number) {
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#06181d'; g.fillRect(0,0,256,256);
+  g.strokeStyle = '#39d8b4'; g.fillStyle = '#39d8b4'; g.lineWidth = 3; g.font = 'bold 26px monospace';
+  if (kind===0){ g.beginPath(); g.moveTo(20,150); g.lineTo(110,150); g.lineTo(128,128); g.lineTo(146,150); g.lineTo(236,150); g.stroke();
+    g.beginPath(); g.arc(128,128,86,0,6.3); g.stroke(); g.fillText('HDG 090',62,52); g.fillText('IAS 873',62,228); }
+  else if (kind===1){ for(let i=0;i<5;i++){ g.strokeRect(24,24+i*44,208,32); g.fillRect(28,28+i*44,60+i*28,24);} g.fillText('ENG OK',70,246); }
+  else { g.beginPath(); g.arc(128,128,92,0,6.3); g.stroke(); g.beginPath(); g.moveTo(128,128); g.lineTo(190,70); g.stroke();
+    g.fillText('ALT 1500',58,52); g.fillText('M 0.92',82,228); }
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; return tex;
+}
+
 /** Flat extruded plate from 2D points; gives wings/fin real thickness. */
 function plate(
   parent: THREE.Object3D,
@@ -94,16 +129,16 @@ export async function assemble({
   deck.name = 'FlightDeck';
   root.add(body, deck);
 
-  const skin = material('Skin', 0xb9c2ca, 0.62, 0.34);
-  const wing = material('Wing', 0xaeb8c2, 0.58, 0.39);
-  const fin = material('Fin', 0x7d8996, 0.58, 0.36);
+  const skin = material('Skin', 0xffffff, 0.45, 0.38); skin.map = skinTexture('#8fa3b5','#6d8296','rgba(40,55,70,0.5)');
+  const wing = material('Wing', 0xffffff, 0.42, 0.42); wing.map = skinTexture('#93a7ba','#71879c','rgba(40,55,70,0.55)');
+  const fin = material('Fin', 0xffffff, 0.45, 0.38); fin.map = skinTexture('#7e93a8','#5f768c','rgba(35,50,65,0.55)');
   const dark = material('Engine', 0x1c2126, 0.72, 0.3);
   const glass = new THREE.MeshPhysicalMaterial({
-    color: 0x24465d,
+    color: 0x3d6a86,
     metalness: 0.35,
     roughness: 0.12,
     transparent: true,
-    opacity: 0.72,
+    opacity: 0.38,
     clearcoat: 1,
   });
   glass.name = 'Glass';
@@ -125,7 +160,7 @@ export async function assemble({
   const fuselage = new THREE.Mesh(
     new THREE.LatheGeometry(
       profile.map(([radius, station]) => new THREE.Vector2(radius, station)),
-      24,
+      40,
     ),
     skin,
   );
@@ -216,6 +251,57 @@ export async function assemble({
   spine.position.set(0, 0.52, -0.7);
   body.add(spine);
 
+
+  // --- Exterior detail: pilot visible through tinted canopy, frames,
+  // intake lips, antennas, pylons, nav lights. All procedural. ---
+  const pilotMat = material('PilotSuit', 0x4a5a44, 0.05, 0.85);
+  const helmetMat = material('Helmet', 0xe8e4da, 0.25, 0.35);
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.19, 0.34, 4, 12), pilotMat);
+  torso.name = 'PilotTorso'; torso.position.set(0, 0.62, -3.28); torso.rotation.x = 0.18; body.add(torso);
+  const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.155, 18, 14), helmetMat);
+  helmet.name = 'PilotHelmet'; helmet.position.set(0, 0.98, -3.38); body.add(helmet);
+  const visor = new THREE.Mesh(new THREE.SphereGeometry(0.145, 18, 12, -0.7, 1.4, 1.1, 0.9),
+    material('Visor', 0x1a2c38, 0.7, 0.15));
+  visor.name = 'PilotVisor'; visor.position.copy(helmet.position); visor.rotation.y = Math.PI; body.add(visor);
+  const seatBack = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.85, 0.16),
+    material('Seat', 0x2c3138, 0.1, 0.85));
+  seatBack.name = 'EjectionSeat'; seatBack.position.set(0, 0.62, -3.02); seatBack.rotation.x = 0.16; body.add(seatBack);
+  const frameMat = material('CanopyFrameExt', 0x54626e, 0.5, 0.4);
+  for (const [fz, fr] of [[-4.95, 0.30], [-4.15, 0.42], [-2.78, 0.36]] as const) {
+    const arch = new THREE.Mesh(new THREE.TorusGeometry(fr, 0.028, 8, 24, Math.PI), frameMat);
+    arch.name = 'CanopyArch'; arch.position.set(0, 0.56, fz); arch.scale.set(0.95, 1.25, 1); body.add(arch);
+  }
+  for (const side of [-1, 1] as const) {
+    const lip = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.045, 10, 24), frameMat);
+    lip.name = side < 0 ? 'IntakeLipL' : 'IntakeLipR';
+    lip.scale.set(0.62, 1, 1); lip.position.set(side * 0.72, -0.1, -1.27); body.add(lip);
+    const splitter = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.72, 0.5), frameMat);
+    splitter.name = 'SplitterPlate'; splitter.position.set(side * 0.6, -0.1, -1.05); body.add(splitter);
+    const pylon = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.34, 1.5), wing);
+    pylon.name = 'WingPylon'; pylon.position.set(side * 2.2, -0.52, 3.3); body.add(pylon);
+    const nav = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8),
+      new THREE.MeshBasicMaterial({ color: side < 0 ? 0xff2a2a : 0x2aff66 }));
+    nav.name = 'NavLight'; nav.position.set(side * halfSpan, -0.2, 3.85); body.add(nav);
+    const aoa = new THREE.Mesh(new THREE.ConeGeometry(0.02, 0.22, 8), dark);
+    aoa.name = 'AoaProbe'; aoa.rotation.z = side * Math.PI / 2;
+    aoa.position.set(side * 0.42, 0.18, -5.6); body.add(aoa);
+  }
+  for (const [az, ah] of [[-1.4, 0.34], [0.9, 0.26], [3.2, 0.3]] as const) {
+    const ant = new THREE.Mesh(new THREE.ConeGeometry(0.035, ah, 8), frameMat);
+    ant.name = 'BladeAntenna'; ant.scale.z = 2.6; ant.position.set(0, 0.78, az); body.add(ant);
+  }
+  // Fin flash: blue-white-red stripes both sides.
+  for (const side of [-1, 1] as const) {
+    [0x24457e, 0xf2f4f6, 0xc0392b].forEach((col, i) => {
+      const stripe = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 1.15),
+        material('FinFlash', col, 0.15, 0.55));
+      stripe.name = 'FinFlash';
+      stripe.position.set(side * 0.125, 2.05, 4.62 + i * 0.36);
+      stripe.rotation.y = side * Math.PI / 2; stripe.rotation.z = 0.32;
+      body.add(stripe);
+    });
+  }
+
   const cockpitCanopy = canopy.clone();
   cockpitCanopy.scale.multiplyScalar(0.985);
   deck.add(cockpitCanopy);
@@ -230,7 +316,8 @@ export async function assemble({
   // side consoles, stick and throttle, canopy frame and nose ahead.
   const panelMat = material('CockpitPanel', 0x20262c, 0.2, 0.72);
   const consoleMat = material('CockpitConsole', 0x2b333b, 0.2, 0.68);
-  const screenMat = new THREE.MeshBasicMaterial({ color: 0x12333a });
+  const screenMats = [0,1,2].map((k)=>new THREE.MeshBasicMaterial({ map: screenTexture(k) }));
+  const screenMat = screenMats[0]!;
   screenMat.name = 'CockpitScreen';
   const hudMat = new THREE.MeshBasicMaterial({
     color: 0x7fd8c9,
@@ -257,8 +344,8 @@ export async function assemble({
   addBox('CockpitGlareshield', [0.86, 0.09, 0.62], [0, 0.86, -3.95], panelMat, -0.1);
   addBox('CockpitPanel', [0.82, 0.62, 0.1], [0, 0.52, -3.98], panelMat, 0.16);
   addBox('CockpitScreenL', [0.24, 0.2, 0.02], [-0.24, 0.62, -3.91], screenMat, 0.16);
-  addBox('CockpitScreenR', [0.24, 0.2, 0.02], [0.24, 0.62, -3.91], screenMat, 0.16);
-  addBox('CockpitScreenC', [0.2, 0.24, 0.02], [0, 0.4, -3.9], screenMat, 0.16);
+  addBox('CockpitScreenR', [0.24, 0.2, 0.02], [0.24, 0.62, -3.91], screenMats[1]!, 0.16);
+  addBox('CockpitScreenC', [0.2, 0.24, 0.02], [0, 0.4, -3.9], screenMats[2]!, 0.16);
   for (const [gx, gy] of [
     [-0.3, 0.36],
     [-0.12, 0.36],
@@ -282,7 +369,7 @@ export async function assemble({
   addBox('CockpitHudFrameR', [0.03, 0.32, 0.03], [0.18, 1.08, -4.08], panelMat);
   addBox('CockpitConsoleL', [0.2, 0.16, 1.15], [-0.46, 0.42, -3.35], consoleMat);
   addBox('CockpitConsoleR', [0.2, 0.16, 1.15], [0.46, 0.42, -3.35], consoleMat);
-  addBox('CockpitThrottle', [0.07, 0.16, 0.22], [-0.46, 0.56, -3.55], panelMat, -0.35);
+  const throttleLever = addBox('CockpitThrottle', [0.07, 0.16, 0.22], [-0.46, 0.56, -3.55], panelMat, -0.35);
   const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.035, 0.42, 10), panelMat);
   stick.name = 'CockpitStick';
   stick.position.set(0, 0.42, -3.45);
@@ -318,9 +405,20 @@ export async function assemble({
   exhaust.rotation.x = Math.PI / 2;
   exhaust.position.set(0, 0, 6.68);
   body.add(exhaust);
-  const nozzle = new THREE.Mesh(new THREE.CircleGeometry(0.4, 20), material('Nozzle', 0x0b0e11));
-  nozzle.position.set(0, 0, 7.21);
+  const nozzleMat = material('Nozzle', 0x14181d, 0.85, 0.32);
+  nozzleMat.emissive = new THREE.Color(0xff5a1a); nozzleMat.emissiveIntensity = 0;
+  const nozzle = new THREE.Mesh(new THREE.CircleGeometry(0.38, 24), nozzleMat);
+  nozzle.position.set(0, 0, 7.19);
   body.add(nozzle);
+  const petalMat = material('NozzlePetals', 0x6a7076, 0.9, 0.28);
+  for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * Math.PI * 2;
+    const petal = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.03, 0.55), petalMat);
+    petal.name = 'NozzlePetal';
+    petal.position.set(Math.cos(a) * 0.45, Math.sin(a) * 0.45, 7.02);
+    petal.rotation.z = a; petal.rotation.y = Math.cos(a) * 0.1;
+    body.add(petal);
+  }
 
   // Elevons and flaps sit on the delta trailing edge, inside the real span.
   const control = material('ControlSurface', 0x8995a0, 0.52, 0.42);
@@ -367,7 +465,7 @@ export async function assemble({
       const diamonds = sin(t.mul(38).sub(flameTime.mul(6))).mul(0.5).add(0.5);
       const body = pow(float(1).sub(t), core ? 1.1 : 1.7);
       const alpha = body.mul(flameIntensity).mul(flicker)
-        .mul(core ? 0.85 : 0.4)
+        .mul(core ? 0.55 : 0.22)
         .mul(float(0.75).add(diamonds.mul(core ? 0.45 : 0.2)));
       const hot = core ? vec3(0.75, 0.88, 1) : vec3(1, 0.72, 0.38);
       const cool = core ? vec3(0.25, 0.45, 1) : vec3(1, 0.32, 0.08);
@@ -377,7 +475,7 @@ export async function assemble({
   };
   const flameGroup = new THREE.Group();
   flameGroup.name = 'AfterburnerFlame';
-  const sheath = new THREE.Mesh(new THREE.ConeGeometry(0.4, 3.2, 24, 1, true), flameMaterial(false));
+  const sheath = new THREE.Mesh(new THREE.ConeGeometry(0.34, 3.2, 24, 1, true), flameMaterial(false));
   sheath.rotation.x = Math.PI / 2;
   sheath.position.z = 1.6;
   const coreCone = new THREE.Mesh(new THREE.ConeGeometry(0.24, 3.2, 20, 1, true), flameMaterial(true));
@@ -386,7 +484,7 @@ export async function assemble({
   const flameLight = new THREE.PointLight(0xff8c3a, 0, 14, 2);
   flameLight.position.z = 0.8;
   flameGroup.add(sheath, coreCone, flameLight);
-  flameGroup.position.set(0, 0, 7.18);
+  flameGroup.position.set(0, 0, 7.05);
   flameGroup.visible = false;
   body.add(flameGroup);
 
@@ -412,6 +510,9 @@ export async function assemble({
     flameGroup.visible = reheat > 0.02;
     flameGroup.scale.set(0.85 + reheat * 0.3, 0.85 + reheat * 0.3, 0.45 + reheat * 0.85);
     flameLight.intensity = reheat * 26;
+    throttleLever.rotation.x = -0.55 + (telemetry?.throttle ?? 0) * 0.75;
+    stick.rotation.x = 0.22 - (telemetry?.throttle ?? 0) * 0.08;
+    nozzleMat.emissiveIntensity = reheat * 1.6;
   };
   update();
   return { root, exterior: body, rig, update };
