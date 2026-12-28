@@ -5,6 +5,7 @@ import {
   CloudSun,
   Compass,
   Headphones,
+  Heart,
   Images,
   Monitor,
   Plane,
@@ -17,6 +18,10 @@ import { useUi } from '@/i18n/LanguageProvider';
 import { HOME_URL } from '@/platform/paths';
 import { Attribution, Brand, Signature } from '../Controls';
 import { LanguagePicker } from '../LanguagePicker';
+
+/** Optional support link, shown only in the menu footer (home / pause). */
+export const SUPPORT_PAYPAL_URL =
+  'https://www.paypal.com/qrcodes/managed/1e6bf19e-b7ea-45c5-89d6-62e0c1f92a93?utm_source=consweb_more';
 
 /**
  * The one and only Tailfin menu. The same shell, tab strip, header and
@@ -132,6 +137,19 @@ export function UnifiedMenu({
           Felix Yang <ArrowUpRight size={13} />
         </a>
         <Attribution />
+        <span className="tf-support">
+          <a
+            className="tf-support-link"
+            href={SUPPORT_PAYPAL_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <Heart size={13} fill="currentColor" aria-hidden="true" />
+            Soutenir via PayPal
+          </a>
+          <small>Facultatif. Le jeu reste gratuit.</small>
+          <span className="tf-support-badge">PREVIEW · SOUTIEN PAYPAL</span>
+        </span>
         {footerExtra}
       </footer>
     </Tabs>
