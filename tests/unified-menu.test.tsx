@@ -63,7 +63,7 @@ describe('unified menu', () => {
     expect(support.getAttribute('target')).toBe('_blank');
     expect(support.getAttribute('rel')).toContain('noopener');
     expect(screen.getByText('Facultatif. Le jeu reste gratuit.')).toBeTruthy();
-    expect(screen.getByText('PREVIEW · SOUTIEN PAYPAL')).toBeTruthy();
+    expect(screen.queryByText('PREVIEW · SOUTIEN PAYPAL')).toBeNull();
 
     for (const label of [
       'Départ',

@@ -148,7 +148,6 @@ export function UnifiedMenu({
             Soutenir via PayPal
           </a>
           <small>Facultatif. Le jeu reste gratuit.</small>
-          <span className="tf-support-badge">PREVIEW · SOUTIEN PAYPAL</span>
         </span>
         {footerExtra}
       </footer>
