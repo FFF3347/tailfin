@@ -229,7 +229,7 @@ export const MANUAL_PRESETS: readonly (CloudLabPreset & { readonly id: string })
     lighting: 'silver',
     wind: 1.4,
     density: 1.25,
-    label: 'plafond stratocumulus',
+    label: 'stratocumulus bas',
   },
   {
     id: 'storm',
@@ -251,29 +251,63 @@ export const MANUAL_PRESETS: readonly (CloudLabPreset & { readonly id: string })
 
 /**
  * Per-family framing of the cloud-space eye, from engine/library.mjs
- * (focus) and engine/forms.mjs (where the lobes actually are), checked
- * against the upstream guided routes (public/cloud-lab-test/camera.mjs):
- * decks are skimmed from above (sea), flown under (stratocumulus
- * plafond, mammatus canopy), finite towers are framed from a few km.
+ * (focus) and engine/forms.mjs (where the lobes actually are), tuned
+ * for the « horizon bas » lot: the formation must sit low against the
+ * terrain horizon, its dense base below the visual horizon and cloud
+ * showing between hills, not a golden sky band cut by blue terrain
+ * (Fred's capture: clouds always beyond the horizon, traversal 10%).
+ *
+ * Three levers, measured headless (SwiftShader, portrait 260x563,
+ * chase FOV 46°, camera pitch -10°, cloud coverage = pixels differing
+ * from the same scene at density 0; horizon at uvY 0.708):
+ * - Eye altitude above the dense base (anchorEyeYKm > baseYKm,
+ *   mammatus canopy excepted) and a
+ *   shorter ahead distance, so the base projects well below the
+ *   horizon instead of floating above the terrain silhouette.
+ * - A per-family render-pitch drop (pitchDropDeg, see
+ *   cloudLabRenderPitchRad): the cloud camera aims a few degrees
+ *   above the real camera, shifting the whole formation and the
+ *   golden horizon glow down behind the terrain. Honest cost: the
+ *   rendered sun/glow sit that many degrees below their true
+ *   bearing elevation; the veil horizon stays on the real pitch.
+ * - Tighter lateral drift, so the formation stays centred on the
+ *   heading instead of leaving a clear golden gap at screen centre.
+ *
+ * Golden cumulus, flown 0/2/4/6/9/12 km: before (eye 1.85 km,
+ * 3.4-5.4 km, lateral 1.9, no drop) below-horizon coverage
+ * 75/65/54/59/78/95% and deep-frame (uvY < 0.45) 67/53/34/41/74/96%,
+ * base row uvY 0.12-0.23 at the worst phases. After (eye 2.85 km,
+ * 2.6-3.6 km, lateral 1.15, drop 5°) below-horizon 90/82/85/85/96/94%,
+ * deep 98/95/98/97/94/95%, base at the frame bottom (uvY 0.001) at
+ * every phase and heading tested (yaw 90-335°: below 78-98%).
+ * Other families, flown 0/4 km below-horizon before -> after:
+ * supercell 66/27% -> 72/78%, cirrus 7/4% -> 33/34% (wispy),
+ * lenticular 37/24% -> 84/92%, mammatus 26/28% -> 57/64%,
+ * stratocumulus nappe 94-100% below with clear sky above (2%),
+ * sea unchanged 85-99%. Cumulonimbus 76/55% -> 70/60% with base
+ * at the frame bottom; it keeps a gentler drop because a stronger
+ * one emptied the above-horizon anvil (above 20-28%).
  *
  * Why not integrate the eye 1:1 through a finite formation? Measured
- * headless at chase framing (FOV 46°, pitch -10°, portrait): the
- * cumulus cluster fills the frame on approach, then the eye exits the
- * 11.6 km span and the sky ahead is empty until the toroidal wrap —
- * roughly half of a straight flight, and any turn away from the
- * cluster is empty immediately. That is the "quasi aucun nuage"
- * report. So for finite families the eye is anchored ahead of the
- * formation focus along the camera heading (like the guided route),
- * with a slow lateral drift and distance breathing driven by flown
- * distance, both reflected (triangle wave) so motion is continuous
- * with no wrap pop. Honest simplification: the formation never passes
- * behind the aircraft; turning swings it across the sky instead.
- * Blanket decks tile everywhere, so they keep true 1:1 integration
- * with the mirrored-repeat wrap; only their eye altitude is remapped.
+ * headless at chase framing: the eye exits the 11.6 km cumulus span
+ * and the sky ahead is empty for roughly half of a straight flight,
+ * and any turn away from the cluster is empty immediately. So for
+ * finite families the eye is anchored ahead of the formation focus
+ * along the camera heading, with lateral drift and distance
+ * breathing driven by flown distance, both reflected (triangle
+ * wave) so motion is continuous with no wrap pop. Honest
+ * simplification: the formation never passes behind the aircraft;
+ * turning swings it across the sky instead. Blanket decks tile
+ * everywhere, so they keep true 1:1 integration with the
+ * mirrored-repeat wrap; only their eye altitude is remapped, now
+ * above the deck for both blankets so the deck surface, not the
+ * engine's below-horizon colour, fills the gaps between hills.
  */
 export interface CloudLabFamilyFrame {
   /** Formation focus (km), engine/library.mjs. */
   readonly focus: readonly [number, number, number];
+  /** Dense cloud base altitude (km), from engine/forms.mjs lobes. */
+  readonly baseYKm: number;
   /** Cloud-space eye altitude (km) at the default 1.5 km flight altitude. */
   readonly anchorEyeYKm: number;
   /** Eye altitude gain per km of flight altitude away from 1.5 km. */
@@ -284,89 +318,160 @@ export interface CloudLabFamilyFrame {
   readonly aheadDistanceKm: readonly [number, number] | null;
   /** Lateral drift half-range (km) around the heading axis. */
   readonly lateralKm: number;
+  /**
+   * Render-pitch drop (degrees): the cloud camera aims this far above
+   * the real camera pitch, shifting the formation down on screen so
+   * its base crosses the terrain horizon. See framing note above.
+   */
+  readonly pitchDropDeg: number;
 }
 
 export const CLOUD_LAB_FRAME: Record<CloudLabFamily, CloudLabFamilyFrame> = {
-  // Heads y 0.8-4.1, shelf y ~0.5: eye at focus height, towers ahead.
+  // Heads y 0.8-4.1, shelf y ~0.5, dense base ~0.8: eye above the
+  // shelf at 2.85, close (2.6-3.6), drop 5° — measured above.
   cumulus: {
     focus: [0.17, 1.94, 0],
-    anchorEyeYKm: 1.85,
+    baseYKm: 0.8,
+    anchorEyeYKm: 2.85,
     eyeYSlope: 0.22,
-    eyeYMinKm: 0.7,
-    eyeYMaxKm: 3.4,
-    aheadDistanceKm: [3.4, 5.4],
-    lateralKm: 1.9,
+    eyeYMinKm: 2,
+    eyeYMaxKm: 3.7,
+    aheadDistanceKm: [2.6, 3.6],
+    lateralKm: 1.15,
+    pitchDropDeg: 5,
   },
+  // Anvil y ~8.3, shelf base ~0.6: tall tower needs a gentler drop
+  // and more distance than cumulus or the anvil leaves the frame.
   cumulonimbus: {
     focus: [-0.35, 5.18, 0],
-    anchorEyeYKm: 4,
+    baseYKm: 0.6,
+    anchorEyeYKm: 4.6,
     eyeYSlope: 0.3,
-    eyeYMinKm: 1.6,
-    eyeYMaxKm: 6.5,
-    aheadDistanceKm: [9.5, 13],
-    lateralKm: 3,
+    eyeYMinKm: 2.6,
+    eyeYMaxKm: 6.8,
+    aheadDistanceKm: [8, 10.5],
+    lateralKm: 2.2,
+    pitchDropDeg: 2,
   },
-  // Fibres around y 3, very low extinction: eye below them, denser preset.
+  // Fibres y ~1.5-4.5, very low extinction: eye just above the main
+  // fibre layer so the lower fibres cross the horizon band.
   cirrus: {
     focus: [0, 2.86, 0],
-    anchorEyeYKm: 2.3,
+    baseYKm: 2.2,
+    anchorEyeYKm: 3.35,
     eyeYSlope: 0.2,
-    eyeYMinKm: 1,
-    eyeYMaxKm: 4.2,
-    aheadDistanceKm: [6, 9],
-    lateralKm: 3.5,
+    eyeYMinKm: 2.2,
+    eyeYMaxKm: 4.6,
+    aheadDistanceKm: [4.8, 6.8],
+    lateralKm: 2.4,
+    pitchDropDeg: 3,
   },
+  // Lens layers y 1.0-3.4: eye inside the stack height, close, so
+  // the lowest lens sits below the horizon between hills.
   lenticular: {
     focus: [0, 2.12, 0],
-    anchorEyeYKm: 1.7,
+    baseYKm: 1,
+    anchorEyeYKm: 2.55,
     eyeYSlope: 0.2,
-    eyeYMinKm: 0.6,
-    eyeYMaxKm: 3.2,
-    aheadDistanceKm: [5, 7.5],
-    lateralKm: 2.5,
+    eyeYMinKm: 1.5,
+    eyeYMaxKm: 3.8,
+    aheadDistanceKm: [3.8, 5.4],
+    lateralKm: 1.8,
+    pitchDropDeg: 4,
   },
-  // Canopy pendants hang to y ~2: eye well under it, deck fills the top.
+  // Canopy pendants hang to y ~2, canopy y ~4.2: a canopy cannot go
+  // below the horizon without putting the eye inside it, so the eye
+  // rises to 1.55 and the drop (7°) brings pendant bases to the
+  // horizon line; the deck still fills the top of the frame.
   mammatus: {
     focus: [0, 2.13, -1.97],
-    anchorEyeYKm: 0.35,
+    baseYKm: 2,
+    anchorEyeYKm: 1.55,
     eyeYSlope: 0.16,
-    eyeYMinKm: -0.6,
-    eyeYMaxKm: 1.3,
-    aheadDistanceKm: [2.6, 4.2],
-    lateralKm: 2.5,
+    eyeYMinKm: 0.7,
+    eyeYMaxKm: 2.4,
+    aheadDistanceKm: [3, 4.4],
+    lateralKm: 1.9,
+    pitchDropDeg: 7,
   },
-  // Blanket deck y ~0.3-1.45: eye under it (plafond), never inside it.
+  // Blanket deck y ~0.3-1.45: eye now above the deck (was plafond
+  // under it) so deck surface fills below-horizon terrain gaps
+  // instead of the engine below-horizon colour. Never inside it:
+  // eyeYMinKm stays above the ~1.45 km deck tops.
   stratocumulus: {
     focus: [0, 1.25, 0],
-    anchorEyeYKm: 0.15,
+    baseYKm: 0.5,
+    anchorEyeYKm: 1.78,
     eyeYSlope: 0.18,
-    eyeYMinKm: -0.5,
-    eyeYMaxKm: 0.8,
+    eyeYMinKm: 1.58,
+    eyeYMaxKm: 2.7,
     aheadDistanceKm: null,
     lateralKm: 0,
+    // No pitch drop: measured, a 3° drop thinned the just-below-
+    // horizon band (bandTop 98/93% -> 53/49%); the deck surface
+    // already sits below the horizon from above.
+    pitchDropDeg: 0,
   },
+  // Wall cloud base ~0.7, flared top y ~7.8: eye raised and closer
+  // than the first framing, gentle drop for the tall mesocyclone.
   supercell: {
     focus: [0, 3.85, 0],
-    anchorEyeYKm: 2.4,
+    baseYKm: 0.7,
+    anchorEyeYKm: 3.45,
     eyeYSlope: 0.26,
-    eyeYMinKm: 0.8,
-    eyeYMaxKm: 5,
-    aheadDistanceKm: [7.5, 11],
-    lateralKm: 3,
+    eyeYMinKm: 2,
+    eyeYMaxKm: 5.4,
+    aheadDistanceKm: [5.8, 8.2],
+    lateralKm: 2.2,
+    pitchDropDeg: 4,
   },
-  // Blanket deck tops y ~1.6-2.3: eye just above them so towers breach
-  // the horizon band; the deck itself fills the below-horizon frame
-  // wherever terrain does not cover it (measured: 58-92% of frame).
+  // Blanket deck tops y ~1.6-2.3: eye just above them so towers
+  // breach the horizon band and the deck fills the below-horizon
+  // frame wherever terrain does not cover it.
   sea: {
     focus: [0, 1.94, 0],
+    baseYKm: 1.4,
     anchorEyeYKm: 2.4,
     eyeYSlope: 0.2,
-    eyeYMinKm: 2,
-    eyeYMaxKm: 3.8,
+    eyeYMinKm: 2.05,
+    eyeYMaxKm: 3.6,
     aheadDistanceKm: null,
     lateralKm: 0,
+    // No pitch drop and eye unchanged: measured below-horizon
+    // 85-99% already; lowering the eye + 2° drop thinned it to 67%.
+    pitchDropDeg: 0,
   },
 };
+
+/**
+ * Render pitch for the cloud camera: real camera pitch plus the
+ * family's horizon drop, so the formation and golden horizon glow
+ * shift down behind the terrain silhouette. The traversal veil
+ * keeps the real pitch for its horizon band (terrain is real; only
+ * the cloud image is re-aimed).
+ */
+export function cloudLabRenderPitchRad(family: CloudLabFamily, pitchRad: number): number {
+  return pitchRad + (CLOUD_LAB_FRAME[family].pitchDropDeg * Math.PI) / 180;
+}
+
+/**
+ * Screen uvY (0 = bottom, 1 = top) of the family's dense cloud base
+ * at the anchor framing (anchor eye altitude, mid ahead distance,
+ * render pitch with horizon drop). Below cloudLabHorizonUvY means
+ * the base crosses under the visual horizon; near or below 0 it
+ * leaves the frame bottom, so cloud fills the terrain gaps.
+ * Blankets have no ahead distance: their deck extends to the
+ * horizon, reported at a nominal 6 km.
+ */
+export function cloudLabBaseUvY(family: CloudLabFamily, pitchRad: number, fovDeg: number): number {
+  const frame = CLOUD_LAB_FRAME[family];
+  const distanceKm = frame.aheadDistanceKm
+    ? (frame.aheadDistanceKm[0] + frame.aheadDistanceKm[1]) / 2
+    : 6;
+  const baseAngle = Math.atan2(frame.baseYKm - frame.anchorEyeYKm, distanceKm);
+  const halfFov = Math.tan(((fovDeg > 0 ? fovDeg : 46) * Math.PI) / 360);
+  return 0.5 + (0.5 * Math.tan(baseAngle - cloudLabRenderPitchRad(family, pitchRad))) / halfFov;
+}
 
 /**
  * Project flight altitude (km, 0-12) into the family's useful band:
@@ -543,8 +648,8 @@ const TRAVERSAL_SCALE: Record<CloudLabFamily, number> = {
  * - Proximity: finite families use eye distance to the formation focus
  *   (against the ahead-anchor breathing range) and eye altitude against
  *   the focus height; blanket decks use eye altitude against the deck
- *   band the remap approaches (sea tops ~1.6-2.3 km from above,
- *   stratocumulus deck ~0.3-1.45 km from below). On its own this is
+ *   band the remap approaches (both blankets now from above: sea
+ *   tops ~1.6-2.3 km, stratocumulus deck ~0.3-1.45 km). On its own this is
  *   only a faint ambient term (≤0.04): the veil shader gates alpha to
  *   exactly 0 below strength 0.08, so between episodes there is no
  *   foreground veil at all — no permanent ghost of the sky in front
@@ -572,7 +677,9 @@ export function cloudLabTraversalStrength(
   if (frame.aheadDistanceKm) {
     const [nearKm, farKm] = frame.aheadDistanceKm;
     const distanceKm = Math.hypot(eye.x - frame.focus[0], eye.z - frame.focus[2]);
-    const closeness = clamp((farKm * 1.25 - distanceKm) / (farKm * 1.25 - nearKm), 0, 1);
+    // 1.4x far: with the tighter horizon-bas distance ranges the eye
+    // sits near the formation for most of the breathing cycle.
+    const closeness = clamp((farKm * 1.4 - distanceKm) / (farKm * 1.4 - nearKm), 0, 1);
     const altitudeFactor = clamp(
       1 - Math.abs(eye.y - frame.focus[1]) / (CLOUD_LAB_SPAN_KM[family].y * 0.5),
       0.25,
@@ -581,12 +688,13 @@ export function cloudLabTraversalStrength(
     proximity = closeness * altitudeFactor;
   } else if (family === 'sea') {
     // Eye above the deck: proximity rises as the remap lowers it into
-    // the tower tops (eyeY floor 2.0 km, tops up to ~2.3 km).
+    // the tower tops (eyeY floor 2.05 km, tops up to ~2.3 km).
     proximity = clamp((2.75 - eye.y) / 0.75, 0, 1);
   } else {
-    // Stratocumulus plafond: eye under the deck, proximity rises as the
-    // remap lifts it toward the deck base (eyeY ceiling 0.8 km).
-    proximity = clamp((eye.y + 0.15) / 0.95, 0, 1);
+    // Stratocumulus nappe: eye above the deck (horizon bas), proximity
+    // rises as the remap lowers it toward the deck tops (~1.45 km,
+    // eyeY floor 1.58 km).
+    proximity = clamp((2.35 - eye.y) / 0.8, 0, 1);
   }
 
   const strength = 0.04 * proximity + episode * (0.35 + 0.55 * proximity);

@@ -3,8 +3,10 @@ import { describe, expect, it } from 'vitest';
 import {
   adaptPixelBudget,
   cloudLabAheadEye,
+  cloudLabBaseUvY,
   cloudLabEyeAltitudeKm,
   cloudLabHorizonUvY,
+  cloudLabRenderPitchRad,
   cloudLabTraversalStrength,
   cloudLabViewFromCamera,
   cloudLabWrapSpanKm,
@@ -189,7 +191,7 @@ describe('Cloud Lab live sky wiring', () => {
   const flight = readFileSync('src/app/create-flight.ts', 'utf8');
 
   it('shows the lot badge, DIAG and manual toggle with mobile wording', () => {
-    expect(sky).toContain('+ Cloud Lab vol réel · traversée');
+    expect(sky).toContain('+ Cloud Lab vol réel · horizon bas');
     expect(sky).toContain('DIAG Cloud Lab');
     expect(sky).toContain('repli ciel Tailfin');
     expect(sky).toContain('En mobilité');
@@ -225,14 +227,15 @@ describe('Cloud Lab live sky wiring', () => {
   });
 });
 
-describe('Cloud Lab densified framing', () => {
+describe('Cloud Lab horizon-bas framing', () => {
   it('remaps flight altitude into each family band, anchored at 1.5 km', () => {
-    // Default cruise: cumulus eye at focus height, sea eye above its
-    // deck, stratocumulus/mammatus eyes under their decks.
-    expect(cloudLabEyeAltitudeKm('cumulus', 1.5)).toBeCloseTo(1.85);
+    // Default cruise (horizon bas): cumulus eye above its shelf,
+    // both blanket eyes above their decks, mammatus eye raised
+    // toward the pendant bases.
+    expect(cloudLabEyeAltitudeKm('cumulus', 1.5)).toBeCloseTo(2.85);
     expect(cloudLabEyeAltitudeKm('sea', 1.5)).toBeGreaterThan(2.2);
-    expect(cloudLabEyeAltitudeKm('stratocumulus', 1.5)).toBeLessThan(0.3);
-    expect(cloudLabEyeAltitudeKm('mammatus', 1.5)).toBeLessThan(1);
+    expect(cloudLabEyeAltitudeKm('stratocumulus', 1.5)).toBeGreaterThan(1.6);
+    expect(cloudLabEyeAltitudeKm('mammatus', 1.5)).toBeCloseTo(1.55);
     for (const family of Object.keys(CLOUD_LAB_FRAME) as (keyof typeof CLOUD_LAB_FRAME)[]) {
       const frame = CLOUD_LAB_FRAME[family];
       // Bounded over the whole 0-12 km flight envelope, monotonic.
@@ -247,9 +250,11 @@ describe('Cloud Lab densified framing', () => {
       // Climbing stays perceptible around the default altitude.
       expect(cloudLabEyeAltitudeKm(family, 3)).toBeGreaterThan(cloudLabEyeAltitudeKm(family, 1.5));
     }
-    // Blanket eyes never sit inside their deck at any altitude.
+    // Blanket eyes never sit inside their deck at any altitude:
+    // sea tops ~2.3 km (eye floor 2.05, towers breach), stratocumulus
+    // tops ~1.45 km (eye floor 1.58, always above the nappe).
     expect(cloudLabEyeAltitudeKm('sea', 0)).toBeGreaterThan(2);
-    expect(cloudLabEyeAltitudeKm('stratocumulus', 12)).toBeLessThan(0.9);
+    expect(cloudLabEyeAltitudeKm('stratocumulus', 0)).toBeGreaterThan(1.45);
   });
 
   it('reflects drift continuously without wrap pop', () => {
@@ -282,7 +287,7 @@ describe('Cloud Lab densified framing', () => {
         // this is what keeps clouds in frame after turns and long legs.
         const ahead = dx * Math.sin(yawDeg * DEG) + dz * Math.cos(yawDeg * DEG);
         expect(ahead).toBeGreaterThanOrEqual(frame.aheadDistanceKm![0] - 0.001);
-        expect(eye.y).toBeCloseTo(1.85);
+        expect(eye.y).toBeCloseTo(2.85);
       }
     }
     // Straight flight reframes: eye position evolves with flown distance.
@@ -304,6 +309,73 @@ describe('Cloud Lab densified framing', () => {
       expect(preset.density).toBeGreaterThanOrEqual(1.05);
     }
     expect(MANUAL_PRESETS.find((preset) => preset.id === 'passage')?.lift).toBe(0.6);
+  });
+
+  it('drops the render pitch per family, veil horizon stays real', () => {
+    // Chase pitch -10°: render pitch is the real pitch plus the
+    // family drop (formation shifted down on screen). Finite
+    // families drop 2-7° (mammatus canopy most, tall cumulonimbus
+    // least so its anvil stays in frame); blanket decks already
+    // sit below the horizon from above and drop 0° (measured: a
+    // drop thinned their just-below-horizon band).
+    for (const family of Object.keys(CLOUD_LAB_FRAME) as (keyof typeof CLOUD_LAB_FRAME)[]) {
+      const drop = CLOUD_LAB_FRAME[family].pitchDropDeg;
+      expect(drop).toBeGreaterThanOrEqual(CLOUD_LAB_FRAME[family].aheadDistanceKm ? 2 : 0);
+      expect(drop).toBeLessThanOrEqual(7);
+      expect(cloudLabRenderPitchRad(family, -10 * DEG)).toBeCloseTo((-10 + drop) * DEG);
+    }
+    expect(CLOUD_LAB_FRAME.cumulus.pitchDropDeg).toBe(5);
+    expect(CLOUD_LAB_FRAME.mammatus.pitchDropDeg).toBe(7);
+    expect(CLOUD_LAB_FRAME.cumulonimbus.pitchDropDeg).toBe(2);
+    expect(CLOUD_LAB_FRAME.stratocumulus.pitchDropDeg).toBe(0);
+    expect(CLOUD_LAB_FRAME.sea.pitchDropDeg).toBe(0);
+    // Wiring: engine draw uses the dropped pitch, veil horizon the
+    // real camera pitch (terrain silhouette is not re-aimed).
+    const sky = readFileSync('src/atmosphere/cloud-lab/cloud-lab-sky.ts', 'utf8');
+    expect(sky).toContain('cloudLabRenderPitchRad(preset.cloud, view.pitch)');
+    expect(sky).toContain('pitch: renderPitch');
+    expect(sky).toContain('horizonUvY: cloudLabHorizonUvY(view.pitch, latest.cameraFovDeg)');
+    expect(sky).toContain('horizon bas −');
+    expect(sky).toContain('formation ');
+  });
+
+  it('puts every dense cloud base below the visual horizon at chase framing', () => {
+    // Chase: pitch -10°, FOV 46°, geometric horizon uvY ~0.708.
+    // Headless measured (see cloud-lab-sync framing note): golden
+    // cumulus below-horizon coverage 82-96% over flown 0-12 km after
+    // the repositioning, base row at the frame bottom. The pure
+    // geometry here pins the same property for every preset family:
+    // anchor eye above the dense base, base uvY under the horizon.
+    const horizon = cloudLabHorizonUvY(-10 * DEG, 46);
+    expect(horizon).toBeCloseTo(0.708, 2);
+    const families = Object.keys(CLOUD_LAB_FRAME) as (keyof typeof CLOUD_LAB_FRAME)[];
+    // Eye above the dense base, except the mammatus canopy whose
+    // pendant base stays above the eye and reaches the horizon
+    // only through the 7° render-pitch drop.
+    const aboveBase = families.filter((family) => family !== 'mammatus');
+    expect(aboveBase).toHaveLength(7);
+    for (const family of aboveBase) {
+      expect(CLOUD_LAB_FRAME[family].anchorEyeYKm).toBeGreaterThan(CLOUD_LAB_FRAME[family].baseYKm);
+    }
+    for (const family of families) {
+      expect(cloudLabBaseUvY(family, -10 * DEG, 46)).toBeLessThan(horizon);
+    }
+    // Finite formations except the mammatus canopy sit well under
+    // the horizon (base between hills, not on the skyline); the
+    // canopy pendant base only reaches the horizon line.
+    const wellBelow = families.filter(
+      (family) => CLOUD_LAB_FRAME[family].aheadDistanceKm && family !== 'mammatus',
+    );
+    expect(wellBelow).toHaveLength(5);
+    for (const family of wellBelow) {
+      expect(cloudLabBaseUvY(family, -10 * DEG, 46)).toBeLessThan(horizon - 0.15);
+    }
+    // Golden cumulus base leaves the frame bottom entirely.
+    expect(cloudLabBaseUvY('cumulus', -10 * DEG, 46)).toBeLessThan(0);
+    // Tighter than the first framing: cumulus distance and lateral
+    // drift shrank so the formation stays centred low on the heading.
+    expect(CLOUD_LAB_FRAME.cumulus.aheadDistanceKm).toEqual([2.6, 3.6]);
+    expect(CLOUD_LAB_FRAME.cumulus.lateralKm).toBeLessThan(1.9);
   });
 });
 
@@ -356,7 +428,7 @@ describe('Cloud Lab traversal veil', () => {
 
   it('grows with formation proximity and deck-altitude proximity', () => {
     const frame = CLOUD_LAB_FRAME.cumulus;
-    const nearEye = { x: frame.focus[0], y: frame.focus[1], z: frame.focus[2] - 3.4 };
+    const nearEye = { x: frame.focus[0], y: frame.focus[1], z: frame.focus[2] - 2.6 };
     const farEye = { x: frame.focus[0], y: frame.focus[1], z: frame.focus[2] - 6.5 };
     expect(cloudLabTraversalStrength('cumulus', nearEye, 2.5)).toBeGreaterThan(
       cloudLabTraversalStrength('cumulus', farEye, 2.5),
@@ -374,6 +446,8 @@ describe('Cloud Lab traversal veil', () => {
       2.5,
     );
     expect(seaLow).toBeGreaterThan(seaHigh);
+    // Stratocumulus eye is above the nappe (horizon bas): descending
+    // toward the deck tops raises the veil, like the sea deck.
     const deckHigh = cloudLabTraversalStrength(
       'stratocumulus',
       { x: 0, y: cloudLabEyeAltitudeKm('stratocumulus', 12), z: 0 },
@@ -384,7 +458,7 @@ describe('Cloud Lab traversal veil', () => {
       { x: 0, y: cloudLabEyeAltitudeKm('stratocumulus', 0), z: 0 },
       2.5,
     );
-    expect(deckHigh).toBeGreaterThan(deckLow);
+    expect(deckLow).toBeGreaterThan(deckHigh);
     // Wispy cirrus never veils as hard as a cumulus passage.
     expect(cloudLabTraversalStrength('cirrus', eyeAt('cirrus', 2.5), 2.5)).toBeLessThan(0.45);
   });

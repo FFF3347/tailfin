@@ -4,10 +4,12 @@ import {
   cloudLabAheadEye,
   cloudLabEyeAltitudeKm,
   cloudLabHorizonUvY,
+  cloudLabRenderPitchRad,
   cloudLabTraversalStrength,
   cloudLabViewFromCamera,
   cloudLabWrapSpanKm,
   CLOUD_LAB_BUDGET,
+  CLOUD_LAB_FRAME,
   isBlanketFamily,
   isOpaqueWebGpuAlphaMode,
   MANUAL_PRESETS,
@@ -43,9 +45,13 @@ import { createCloudLabVeil } from './cloud-lab-veil';
  * canvas (transparent sky); the desktop volumetric post pipeline
  * (opaque output) is bypassed while Cloud Lab is active.
  *
- * Camera sync: yaw/pitch/roll from the real camera basis, FOV is the
- * camera's vertical FOV, altitude remapped per family into the band
- * where the formation is (cloudLabEyeAltitudeKm). Blankets integrate
+ * Camera sync: yaw/roll from the real camera basis, FOV is the
+ * camera's vertical FOV, altitude remapped per family above the
+ * dense cloud base (cloudLabEyeAltitudeKm) and render pitch dropped
+ * a few degrees per family (cloudLabRenderPitchRad) so the
+ * formation sits low against the terrain horizon, base below the
+ * visual horizon and cloud between hills — not only during veil
+ * episodes. Blankets integrate
  * movement 1:1 km with the mirrored-repeat wrap (cloudLabWrapSpanKm);
  * finite families anchor the eye ahead of the focus with reflected
  * drift/breathing (cloudLabAheadEye), since integrating through one
@@ -111,7 +117,7 @@ export interface CloudLabSkyOptions {
   readonly onActiveChange: (active: boolean) => void;
 }
 
-const BADGE_LABEL = '+ Cloud Lab vol réel · traversée';
+const BADGE_LABEL = '+ Cloud Lab vol réel · horizon bas';
 
 export function createCloudLabSky(options: CloudLabSkyOptions): CloudLabSky {
   const { container, flightCanvas, baseUrl, onActiveChange } = options;
@@ -170,8 +176,9 @@ export function createCloudLabSky(options: CloudLabSkyOptions): CloudLabSky {
   let flownKm = 0;
   let lateralKm = 0;
   let prevCameraPos: Vec3Like | null = null;
-  // Last presented eye altitude / density, for the DIAG line.
+  // Last presented eye altitude / formation distance, for the DIAG line.
   let presentedEyeYKm = Number.NaN;
+  let presentedDistKm = Number.NaN;
   // Smoothed traversal-veil strength + its DIAG readout.
   let veilStrength = 0;
   let veilStrengthAt: number | null = null;
@@ -237,6 +244,10 @@ export function createCloudLabSky(options: CloudLabSkyOptions): CloudLabSky {
         (Number.isFinite(presentedEyeYKm)
           ? ' · œil ' + presentedEyeYKm.toFixed(1).replace('.', ',') + ' km'
           : '') +
+        (Number.isFinite(presentedDistKm)
+          ? ` · formation ${presentedDistKm.toFixed(1).replace('.', ',')} km`
+          : '') +
+        ` · horizon bas −${CLOUD_LAB_FRAME[preset.cloud].pitchDropDeg}°` +
         (veil.available
           ? ' · traversée ' + Math.round(veilStrength * 100) + ' %'
           : ' · voile absent');
@@ -473,6 +484,10 @@ export function createCloudLabSky(options: CloudLabSkyOptions): CloudLabSky {
         }
       : cloudLabAheadEye(preset.cloud, view.yaw, flownKm, lateralKm, flightAltitudeKm);
     presentedEyeYKm = eye.y;
+    const focus = CLOUD_LAB_FRAME[preset.cloud].focus;
+    presentedDistKm = Math.hypot(eye.x - focus[0], eye.z - focus[2]);
+    // Horizon-bas render pitch (veil keeps the real view pitch).
+    const renderPitch = cloudLabRenderPitchRad(preset.cloud, view.pitch);
 
     // Traversal veil strength: proximity/episode target, smoothed so
     // entering and leaving a passage takes ~1 s, never a pop.
@@ -489,7 +504,7 @@ export function createCloudLabSky(options: CloudLabSkyOptions): CloudLabSky {
       eye.y.toFixed(3),
       eye.z.toFixed(3),
       view.yaw.toFixed(3),
-      view.pitch.toFixed(3),
+      renderPitch.toFixed(3),
       view.roll.toFixed(3),
       preset.cloud,
       preset.lighting,
@@ -533,7 +548,7 @@ export function createCloudLabSky(options: CloudLabSkyOptions): CloudLabSky {
           {
             position: [eye.x, eye.y, eye.z],
             yaw: view.yaw,
-            pitch: view.pitch,
+            pitch: renderPitch,
             fov: latest.cameraFovDeg,
             roll: view.roll,
           },
