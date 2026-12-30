@@ -62,6 +62,18 @@ describe('unified menu', () => {
     );
     expect(support.getAttribute('target')).toBe('_blank');
     expect(support.getAttribute('rel')).toContain('noopener');
+    // Fred first, then Felix Yang, the original author.
+    const authorSupport = screen.getByRole('link', {
+      name: 'Soutenir Felix Yang, auteur initial',
+    });
+    expect(authorSupport.getAttribute('href')).toBe(
+      'https://www.paypal.com/paypalme/felixyang75',
+    );
+    expect(authorSupport.getAttribute('target')).toBe('_blank');
+    expect(authorSupport.getAttribute('rel')).toContain('noopener');
+    expect(
+      support.compareDocumentPosition(authorSupport) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     expect(screen.getByText('Facultatif. Le jeu reste gratuit.')).toBeTruthy();
     expect(screen.queryByText('PREVIEW · SOUTIEN PAYPAL')).toBeNull();
 

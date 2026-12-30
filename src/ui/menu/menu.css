@@ -570,6 +570,16 @@
   background: #ffcf8c1c;
   color: var(--tf-glow);
 }
+.tf-support-author {
+  color: #b9c9d4;
+  font-size: 11px;
+  white-space: nowrap;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.tf-support-author:hover {
+  color: var(--tf-glow);
+}
 .tf-support small {
   font-size: 10px;
   color: #9eafbb;

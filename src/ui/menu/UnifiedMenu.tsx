@@ -19,9 +19,13 @@ import { HOME_URL } from '@/platform/paths';
 import { Attribution, Brand, Signature } from '../Controls';
 import { LanguagePicker } from '../LanguagePicker';
 
-/** Optional support link, shown only in the menu footer (home / pause). */
+/**
+ * Optional support links, shown only in the menu footer (home / pause).
+ * Fred's link first, then Felix Yang, the original author of Tailfin.
+ */
 export const SUPPORT_PAYPAL_URL =
   'https://www.paypal.com/qrcodes/managed/1e6bf19e-b7ea-45c5-89d6-62e0c1f92a93?utm_source=consweb_more';
+export const ORIGINAL_AUTHOR_PAYPAL_URL = 'https://www.paypal.com/paypalme/felixyang75';
 
 /**
  * The one and only Tailfin menu. The same shell, tab strip, header and
@@ -146,6 +150,14 @@ export function UnifiedMenu({
           >
             <Heart size={13} fill="currentColor" aria-hidden="true" />
             Soutenir via PayPal
+          </a>
+          <a
+            className="tf-support-author"
+            href={ORIGINAL_AUTHOR_PAYPAL_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Soutenir Felix Yang, auteur initial
           </a>
           <small>Facultatif. Le jeu reste gratuit.</small>
         </span>
