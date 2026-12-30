@@ -42,8 +42,13 @@ export function createCloudFallbackGuard(): CloudFallbackGuard {
         return { fallback: false, probeDue: false };
       }
       const frameMs = nowMs - lastMs;
+      if (!(frameMs > 0)) {
+        // Duplicate/non-monotonic timestamp: no time elapsed, keep the
+        // accumulated budget instead of silently clearing it.
+        return { fallback: false, probeDue: false };
+      }
       lastMs = nowMs;
-      if (!(frameMs > 0) || frameMs > GAP_MS) {
+      if (frameMs > GAP_MS) {
         // A single long gap is a pause/hidden tab/hitch, not sustained
         // slowness: give the volumetric path a fresh budget on resume
         // instead of falling back on the first resumed frame.
