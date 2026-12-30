@@ -180,12 +180,15 @@ export function ThreeWebGPUViewport({
 
     telemetry.reset();
 
-    const applyResize = (force = false) => {
+    const applyResize = () => {
       if (cancelled || !initialized) return;
       const nextW = Math.max(container.clientWidth, 1);
       const nextH = Math.max(container.clientHeight, 1);
       const dpr = getDpr(nextW, nextH);
-      if (!force && nextW === currentWidth && nextH === currentHeight && dpr === currentDpr) {
+      // A budget/DPR-mode change only needs a recheck: when size and DPR
+      // are unchanged, setSize would still reassign canvas.width/height
+      // and reset the drawing buffer for nothing.
+      if (nextW === currentWidth && nextH === currentHeight && dpr === currentDpr) {
         return;
       }
       currentWidth = nextW;
@@ -230,7 +233,7 @@ export function ThreeWebGPUViewport({
         };
         telemetry.setBackend(backendLabel);
 
-        const resizeObserver = new ResizeObserver(() => applyResize(false));
+        const resizeObserver = new ResizeObserver(() => applyResize());
         resizeObserver.observe(container);
         disposables.add(() => resizeObserver.disconnect());
 
@@ -244,7 +247,7 @@ export function ThreeWebGPUViewport({
             ) {
               lastBudget = viewportControls.state.renderBudget;
               lastDprMode = viewportControls.state.dprMode;
-              applyResize(true);
+              applyResize();
             }
           }),
         );
@@ -275,7 +278,7 @@ export function ThreeWebGPUViewport({
           return;
         }
         controller = ctrl;
-        applyResize(false);
+        applyResize();
 
         if (import.meta.env.DEV) {
           scene.traverse((obj) => {

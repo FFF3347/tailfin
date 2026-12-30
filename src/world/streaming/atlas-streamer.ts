@@ -8,7 +8,6 @@ import type {
 } from '@/contracts';
 import { prepareAtlasSnapshot } from './capture-coverage';
 import { createAtlasBackingBuffers } from './atlas-buffers';
-import { compositeGlobalColorAtlas } from './atlas-compositor';
 import {
   detailProfile,
   detailProfileWithHysteresis,
@@ -26,6 +25,7 @@ import {
   sampleMaxElevationFromCascades,
   shiftCascadeOrigin,
   stepCascadeStagingTask,
+  type CascadePacing,
   type CascadeSlot,
   type CascadeStagingTask,
 } from './cascade-state';
@@ -142,6 +142,14 @@ export function createAtlasStreamer(init: AtlasStreamerInit): AtlasStreamerHandl
   let profile = detailProfile(altitude);
   // Half-resolution atlases stream one zoom level less (see tileLayout).
   const reducedAtlas = isAppleMobileDevice();
+  // Compact devices slice the colour composite over frames and split the
+  // DEM/colour texture uploads onto consecutive frames: stacking paint +
+  // both uploads froze the image 100-200 ms about once a second in flight
+  // (the repaint intervals below), whatever the average frame rate.
+  // Desktop keeps the single-frame commit it already handles.
+  const pacing: CascadePacing | undefined = reducedAtlas
+    ? { compositeBudgetMs: 4, splitUploads: true }
+    : undefined;
   let layout = tileLayout(geo, profile, reducedAtlas);
   let preloading = true;
   let deferredView: Parameters<AtlasStreamerHandle['updateStreaming']> | undefined;
@@ -307,20 +315,10 @@ export function createAtlasStreamer(init: AtlasStreamerInit): AtlasStreamerHandl
       ) {
         return false;
       }
-      if (slot.ready && !slot.dirty && !slot.stagingRequested) {
-        compositeGlobalColorAtlas(
-          slot.colorCanvas,
-          buffers.polarScratch,
-          slot.activeRect,
-          geo,
-          tileLoader,
-          colorZooms,
-        );
-        slot.colorDirty = false;
-        slot.colorTex.needsUpdate = true;
-        slot.lastUploadMs = nowMs;
-        return true;
-      }
+      // Colour-only repaints go through the same sliced staging task as
+      // full rebuilds: painting + uploading the whole atlas synchronously
+      // here was the same one-frame freeze, just without the DEM half.
+      const colorOnly = slot.ready && !slot.dirty && !slot.stagingRequested;
       activeStagingTask = beginCascadeStagingTask(
         slot,
         activeEpoch,
@@ -328,8 +326,13 @@ export function createAtlasStreamer(init: AtlasStreamerInit): AtlasStreamerHandl
         tileLoader,
         demZooms,
         colorZooms,
+        { colorOnly },
       );
-      stepCascadeStagingTask(activeStagingTask, activeEpoch, buffers, geo, tileLoader);
+      if (
+        !stepCascadeStagingTask(activeStagingTask, activeEpoch, buffers, geo, tileLoader, pacing)
+      ) {
+        activeStagingTask = null;
+      }
       return true;
     };
 
@@ -429,7 +432,9 @@ export function createAtlasStreamer(init: AtlasStreamerInit): AtlasStreamerHandl
     }
 
     if (activeStagingTask) {
-      if (!stepCascadeStagingTask(activeStagingTask, activeEpoch, buffers, geo, tileLoader)) {
+      if (
+        !stepCascadeStagingTask(activeStagingTask, activeEpoch, buffers, geo, tileLoader, pacing)
+      ) {
         activeStagingTask = null;
       }
     } else {

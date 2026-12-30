@@ -425,8 +425,12 @@ export function DeparturePanel({
             )}
             {selected && (
               <small>
-                STABILITÉ EN MOBILITÉ V2 · nuages volumétriques PC anti-écran-noir + flamme réacteur + virages arcade + Mirage détaillé + vrais nuages · artefacts corrigés · tuiles stabilisées · pause sans repli · son arrêté hors page · budget mémoire réduit · Pau · cockpit Mirage — Altitude de départ : {START_ALTITUDE_M.toLocaleString('fr-FR')} m au-dessus du
-                niveau de la mer, relevée automatiquement au-dessus du relief si nécessaire.
+                STABILITÉ EN MOBILITÉ V2 · nuages volumétriques PC anti-écran-noir + flamme réacteur
+                + virages arcade + Mirage détaillé + vrais nuages · artefacts corrigés · tuiles
+                stabilisées · saccades corrigées · pause sans repli · son arrêté hors page · budget
+                mémoire réduit · Pau · cockpit Mirage — Altitude de départ :{' '}
+                {START_ALTITUDE_M.toLocaleString('fr-FR')} m au-dessus du niveau de la mer, relevée
+                automatiquement au-dessus du relief si nécessaire.
               </small>
             )}
             {confirmLabel && onConfirm && (

@@ -37,6 +37,13 @@ import { createTerrainWorld } from '@/world/terrain-world';
 
 export type { FlightRuntime, CockpitToastEvent, FlightEvents };
 
+// Stable identities: the quality observer republishes every 90 frames, and
+// a fresh budget object each time defeated the identity check in
+// setRenderBudget, forcing a renderer resize (canvas backing-store reset)
+// at the same cadence even though nothing had changed.
+const APPLE_MOBILE_RENDER_BUDGET = { pixels: 320_000, minDpr: 0.5, maxDpr: 0.55 } as const;
+const APPLE_MOBILE_CLOUD_BUDGET = { scale: 0.18, raw: 256, resolve: 480 } as const;
+
 export async function createFlight(
   ctx: ThreeWebGPUContext,
   params: FlightSettings,
@@ -78,8 +85,7 @@ export async function createFlight(
   // to the hybrid instanced layer automatically. ?clouds=light forces
   // the instanced layer; ?cloud-test=1 forces volumetric QA weather.
   const volumetricClouds =
-    cloudVisualTest ||
-    new URLSearchParams(window.location.search).get('clouds') !== 'light';
+    cloudVisualTest || new URLSearchParams(window.location.search).get('clouds') !== 'light';
   const atmosphere = createAtmosphereClouds(
     scene,
     renderer,
@@ -290,8 +296,8 @@ export async function createFlight(
       if (appleMobileRenderPath) {
         // Fund the iPhone raymarch from the screen/cloud budgets: fewer
         // shaded pixels, cloud raw edge 256, resolve/history 480.
-        atmosphere.setCloudBudget({ scale: 0.18, raw: 256, resolve: 480 });
-        viewportControls.setRenderBudget({ pixels: 320_000, minDpr: 0.5, maxDpr: 0.55 });
+        atmosphere.setCloudBudget(APPLE_MOBILE_CLOUD_BUDGET);
+        viewportControls.setRenderBudget(APPLE_MOBILE_RENDER_BUDGET);
       } else {
         atmosphere.setCloudBudget(budget.clouds);
         viewportControls.setRenderBudget(budget.screen);
@@ -525,8 +531,7 @@ export async function createFlight(
   let directProbeMean: number | null = null;
   let blackProbes = 0;
   const cloudFallbackGuard = createCloudFallbackGuard();
-  const probeCanvas =
-    typeof document === 'undefined' ? null : document.createElement('canvas');
+  const probeCanvas = typeof document === 'undefined' ? null : document.createElement('canvas');
   if (probeCanvas) {
     probeCanvas.width = 32;
     probeCanvas.height = 18;
@@ -555,9 +560,7 @@ export async function createFlight(
     cloudPassEnabled = false;
     postPipelineEnabled = false;
     atmosphere.setLightweightCloudsVisible?.(true);
-    console.warn(
-      `[Tailfin] Volumetric clouds disabled (${reason}); instanced clouds restored.`,
-    );
+    console.warn(`[Tailfin] Volumetric clouds disabled (${reason}); instanced clouds restored.`);
   };
   // A transient direct-render exception must not permanently disable the only
   // remaining render path. Retry on the next frame and report recovery once.
@@ -614,12 +617,8 @@ export async function createFlight(
                 : 8;
             if (mean !== null && mean > brightThreshold) {
               volumetricStage = 'on';
-              setCloudMode(
-                appleMobileRenderPath ? 'volumetrique-iphone' : 'volumetrique-pc',
-              );
-              console.info(
-                `[Tailfin] Volumetric clouds proven bright (probe ${mean.toFixed(1)}).`,
-              );
+              setCloudMode(appleMobileRenderPath ? 'volumetrique-iphone' : 'volumetrique-pc');
+              console.info(`[Tailfin] Volumetric clouds proven bright (probe ${mean.toFixed(1)}).`);
             } else {
               blackProbes++;
               if (blackProbes >= 3 || volumetricFrames >= 90) {
@@ -662,11 +661,7 @@ export async function createFlight(
       // the canvas after presentation returns blank on WebGPU, which
       // is why the previous baseline was unreadable and the guard
       // abstained instead of falling back.
-      if (
-        volumetricStage === 'arming' &&
-        volumetricFrames >= 25 &&
-        directProbeMean === null
-      ) {
+      if (volumetricStage === 'arming' && volumetricFrames >= 25 && directProbeMean === null) {
         directProbeMean = probeFrameMean();
       }
       if (directRenderFailures > 0) {
