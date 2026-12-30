@@ -14,6 +14,10 @@ export default defineConfig({
   },
   build: {
     target: 'es2022',
+    // Cloud Lab preview build only (scripts/cloud-lab-preview.mjs): inline
+    // binary assets (Draco WASM) as base64 so the committed static preview
+    // stays UTF-8 text. Normal builds keep hashed asset files.
+    ...(process.env['TAILFIN_PREVIEW_INLINE'] === '1' ? { assetsInlineLimit: 4_000_000 } : {}),
     chunkSizeWarningLimit: 1500,
     rolldownOptions: {
       output: {

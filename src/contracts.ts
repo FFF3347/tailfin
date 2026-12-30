@@ -294,6 +294,12 @@ export interface AtmosphereCloudsHandle {
   ): void;
   setCloudBudget(budget: CloudBudget): void;
   setLightweightCloudsVisible?(visible: boolean): void;
+  /**
+   * An external sky (Cloud Lab canvas behind the flight canvas) is being
+   * presented: hide the sky dome and lightweight clouds so the transparent
+   * clear reveals it. Restores the previous lightweight visibility on off.
+   */
+  setExternalSkyActive?(active: boolean): void;
   resetTemporalHistory?(): void;
   shiftOrigin(shiftX: number, shiftZ: number): void;
   resetWeatherOrigin(aircraft: THREE.Vector3, lat: number, lon: number): void;

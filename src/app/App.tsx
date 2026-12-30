@@ -5,6 +5,7 @@ import { TelemetryStore } from '@engine/core/telemetry';
 import { useUi } from '@/i18n/LanguageProvider';
 import { useStageBridge } from './use-stage-bridge';
 import { preferences } from '@/platform/storage/preferences';
+import { appBaseUrl } from '@engine/core/asset-url';
 import { isAppleMobileDevice } from '@engine/three/device-capabilities';
 
 function Recovery({
@@ -26,7 +27,7 @@ function Recovery({
   ].filter(Boolean);
   return (
     <main className="recovery">
-      <img src={import.meta.env.BASE_URL + 'tailfin.svg'} width={64} height={64} alt="Tailfin" />
+      <img src={appBaseUrl() + 'tailfin.svg'} width={64} height={64} alt="Tailfin" />
       <h1>{unsupported ? t('app.unsupported') : t('app.interrupted')}</h1>
       <p>{unsupported ? t('app.requirements') : t('app.recover')}</p>
       <pre aria-label="Diagnostic">{diagnostic.join('\n')}</pre>

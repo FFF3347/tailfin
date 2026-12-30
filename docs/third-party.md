@@ -54,7 +54,10 @@ The isolated Cloud Lab test page (`public/cloud-lab-test/`) vendors the
 under the MIT License (Copyright (c) 2026 Lovis Odin), copied at commit
 `ca81df11147cdfc32b9a65cac83fc8c7dc6e5ba3`; the full license text ships beside it as
 `public/cloud-lab-test/LICENSE-cloud-lab.txt`. It loads only its neighbouring files and makes
-no external request.
+no external request. The live-flight integration (lot « + Cloud Lab vol réel »,
+`src/atmosphere/cloud-lab/`) reuses that same vendored engine unchanged as the flight sky,
+with the same MIT attribution; it adds no external request beyond the engine's neighbouring
+files.
 
 Packaged software includes [Three.js](https://github.com/mrdoob/three.js), its [Draco decoder](https://github.com/google/draco), [React](https://github.com/facebook/react), [i18next](https://github.com/i18next/i18next), [react-i18next](https://github.com/i18next/react-i18next), [Lucide](https://lucide.dev/license), [Pbf](https://github.com/mapbox/pbf) and [vector-tile-js](https://github.com/mapbox/vector-tile-js). See the [manifest](../package.json) and [lockfile](../pnpm-lock.yaml) for the full dependency graph. Run `pnpm licenses list --prod` to inspect runtime package licenses.
 

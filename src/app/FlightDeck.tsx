@@ -185,6 +185,10 @@ export default function FlightDeck({ launch }: { launch?: LaunchSelection | unde
     <>
       <ThreeWebGPUViewport
         setup={setup}
+        // Alpha canvas: the Cloud Lab sky renders on a canvas behind this
+        // one and shows through the transparent clear while active. With
+        // Cloud Lab off, the opaque sky dome covers the frame as before.
+        alpha
         cameraFov={48}
         cameraNear={0.15}
         cameraFar={360000}

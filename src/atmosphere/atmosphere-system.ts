@@ -164,6 +164,10 @@ export function createAtmosphereClouds(
   // Hidden while volumetric clouds are active on desktop.
   const lightweightClouds = createLightweightClouds(lightweightCloudCount);
   lightweightClouds.group.visible = lightweightCloudLayer;
+  // External-sky (Cloud Lab) state: dome + lightweight layer hidden while an
+  // opaque cloud canvas behind the flight canvas provides the sky.
+  let lightweightWanted = lightweightCloudLayer;
+  let externalSkyActive = false;
   group.add(lightweightClouds.group);
   disposables.add(() => lightweightClouds.dispose());
   scene.add(group);
@@ -517,7 +521,13 @@ export function createAtmosphereClouds(
       if (temporalNode) temporalNode.budget = budget;
     },
     setLightweightCloudsVisible(visible) {
-      lightweightClouds.group.visible = visible;
+      lightweightWanted = visible;
+      lightweightClouds.group.visible = visible && !externalSkyActive;
+    },
+    setExternalSkyActive(active) {
+      externalSkyActive = active;
+      rig.skyDome.visible = !active;
+      lightweightClouds.group.visible = lightweightWanted && !active;
     },
     resetTemporalHistory,
     shiftOrigin,

@@ -7,14 +7,15 @@ import { LanguageProvider } from '@/i18n/LanguageProvider';
 import { preferences } from '@/platform/storage/preferences';
 import { LaunchScreen, type LaunchSelection } from '@/ui/LaunchScreen';
 import { installAudioPriming } from '@/audio/audio-unlock';
+import { appBaseUrl } from '@engine/core/asset-url';
 import '@/app/base.css';
 
 const FlightDeck = lazy(() => import('@/app/FlightDeck'));
 // Keep static aircraft models and textures between visits on secure origins.
 if ('serviceWorker' in navigator) {
   void navigator.serviceWorker
-    .register(import.meta.env.BASE_URL + 'sw.js', {
-      scope: import.meta.env.BASE_URL,
+    .register(appBaseUrl() + 'sw.js', {
+      scope: appBaseUrl(),
       updateViaCache: 'none',
     })
     .then((registration) => registration.update())

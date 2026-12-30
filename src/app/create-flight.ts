@@ -5,6 +5,8 @@ import type { ThreeWebGPUContext, ThreeWebGPUController } from '@engine/three/Th
 import { createFlightPipeline } from './flight-pipeline';
 import * as THREE from 'three/webgpu';
 import { createAtmosphereClouds } from '@/atmosphere/atmosphere-system';
+import { createCloudLabSky } from '@/atmosphere/cloud-lab/cloud-lab-sky';
+import { appBaseUrl } from '@engine/core/asset-url';
 import { createFlightAudio } from '@/audio/flight-audio';
 import { registerFlightShortcuts } from '@/aircraft/cockpit-interactions';
 import { resolveCamera } from '@/config/camera-profiles';
@@ -85,6 +87,22 @@ export async function createFlight(
     appleMobileRenderPath ? 64 : 160,
   );
   disposables.add(() => atmosphere.dispose());
+
+  // Cloud Lab live sky (lot « + Cloud Lab vol réel »): opaque WebGL2 cloud
+  // canvas behind the alpha WebGPU canvas. Default on for this lot;
+  // ?cloud-lab=0 starts on the game's own sky. Any failure or sustained
+  // low FPS falls back to the game's sky automatically (see cloud-lab-sky).
+  renderer.setClearColor(0x000000, 0);
+  const cloudLabQuery = new URLSearchParams(window.location.search);
+  const cloudLab = createCloudLabSky({
+    container: ctx.container,
+    flightCanvas: canvas,
+    baseUrl: appBaseUrl(),
+    initiallyEnabled: cloudLabQuery.get('cloud-lab') !== '0',
+    cleanCapture: cloudLabQuery.get('clean') === '1' || cloudLabQuery.get('hud') === '0',
+    onActiveChange: (active) => atmosphere.setExternalSkyActive?.(active),
+  });
+  disposables.add(() => cloudLab.dispose());
 
   await yieldToMain();
   if (disposables.isDisposed) throw new Error('Scene disposed during atmosphere bootstrap');
@@ -307,6 +325,8 @@ export async function createFlight(
 
   const ear = new THREE.Vector3();
   const nose = new THREE.Vector3();
+  const camForward = new THREE.Vector3();
+  const camRight = new THREE.Vector3();
   const stepSimulation = (delta: number, elapsed: number) => {
     const dt = flightTimeStep(delta);
     state.lastElapsed = elapsed;
@@ -389,6 +409,21 @@ export async function createFlight(
       cloudsVisible: state.cloudsVisible,
       weatherFxVisible: state.weatherFxVisible,
       region: state.currentRegion,
+    });
+
+    camera.getWorldDirection(camForward);
+    camRight.set(1, 0, 0).applyQuaternion(camera.quaternion);
+    cloudLab.update({
+      cameraPosition: camera.position,
+      cameraForward: camForward,
+      cameraRight: camRight,
+      cameraFovDeg: camera.fov,
+      weather: params.weather,
+      sunElevationDeg: params.sunElevation,
+      sunAzimuthDeg: params.sunAzimuth,
+      cloudCoverage: params.cloudCoverage,
+      elapsedSeconds: elapsed,
+      paused: viewportControls.state.paused,
     });
 
     const lightningFlash = atmosphere.getLightningFlashIntensity();
@@ -546,6 +581,8 @@ export async function createFlight(
     );
   };
   const render = () => {
+    // Cloud sky first, same frame: both canvases present together.
+    cloudLab.frame();
     if (cityLightingEnabled) {
       try {
         terrain.renderCityLighting(renderer, camera);
@@ -554,7 +591,10 @@ export async function createFlight(
         reportRenderFallback('city lighting', error);
       }
     }
-    if (volumetricStage === 'arming') {
+    // While Cloud Lab presents the sky, the volumetric post pipeline (opaque
+    // output) would hide it: direct scene render only, arming deferred.
+    const cloudLabActive = cloudLab.active;
+    if (volumetricStage === 'arming' && !cloudLabActive) {
       volumetricFrames++;
       if (volumetricFrames >= 30) {
         volumetricStage = 'probing';
@@ -564,7 +604,7 @@ export async function createFlight(
         console.info('[Tailfin] Volumetric clouds enabled on desktop.');
       }
     }
-    if (cloudPassEnabled) {
+    if (cloudPassEnabled && !cloudLabActive) {
       try {
         atmosphere.updateCloudPass?.(renderer, camera, null);
       } catch (error) {
@@ -572,7 +612,7 @@ export async function createFlight(
         fallbackToLightweightClouds('cloud pass exception');
       }
     }
-    if (postPipelineEnabled && renderPipeline) {
+    if (postPipelineEnabled && renderPipeline && !cloudLabActive) {
       try {
         renderPipeline.render();
         if (volumetricStage === 'probing') {
@@ -591,9 +631,7 @@ export async function createFlight(
                 : 8;
             if (mean !== null && mean > brightThreshold) {
               volumetricStage = 'on';
-              console.info(
-                `[Tailfin] Volumetric clouds proven bright (probe ${mean.toFixed(1)}).`,
-              );
+              console.info(`[Tailfin] Volumetric clouds proven bright (probe ${mean.toFixed(1)}).`);
             } else {
               blackProbes++;
               if (blackProbes >= 3 || volumetricFrames >= 90) {
@@ -617,11 +655,7 @@ export async function createFlight(
       // the canvas after presentation returns blank on WebGPU, which
       // is why the previous baseline was unreadable and the guard
       // abstained instead of falling back.
-      if (
-        volumetricStage === 'arming' &&
-        volumetricFrames >= 25 &&
-        directProbeMean === null
-      ) {
+      if (volumetricStage === 'arming' && volumetricFrames >= 25 && directProbeMean === null) {
         directProbeMean = probeFrameMean();
       }
       if (directRenderFailures > 0) {
