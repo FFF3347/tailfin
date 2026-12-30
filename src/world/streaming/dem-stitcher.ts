@@ -42,7 +42,8 @@ function getHalfFloatLuts(): { heightLut: Uint16Array; normLut: Uint16Array } {
   return { heightLut: cachedHeightHalfLut, normLut: cachedNormHalfLut };
 }
 
-type DemCache = Pick<RealEarthTileLoader, 'peekDemCached'>;
+type DemCache = Pick<RealEarthTileLoader, 'peekDemCached'> &
+  Partial<Pick<RealEarthTileLoader, 'getDemCached'>>;
 
 function samplePixel(
   cache: DemCache,
@@ -144,9 +145,13 @@ export function createDemGridSampler(
         const top = Math.floor(ty) - 1;
         const width = Math.floor(tx + step * (size - 1)) - left + 2;
         const height = Math.floor(ty + step * (size - 1)) - top + 2;
-        const tiles = Array.from({ length: width * height }, (_, i) =>
-          loader.peekDemCached(z, left + (i % width), top + Math.floor(i / width)),
-        );
+        // get (not peek) marks the frozen working set recently used, so the
+        // bounded DEM cache evicts stale ground, not the parents of this build.
+        const tiles = Array.from({ length: width * height }, (_, i) => {
+          const x = left + (i % width);
+          const y = top + Math.floor(i / width);
+          return loader.getDemCached ? loader.getDemCached(z, x, y) : loader.peekDemCached(z, x, y);
+        });
         const cache: DemCache = {
           peekDemCached: (_zoom, x, y) => tiles[(y - top) * width + x - left],
         };

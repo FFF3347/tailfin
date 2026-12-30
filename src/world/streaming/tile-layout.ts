@@ -77,19 +77,56 @@ export function detailProfile(altitude: number, frameWidth = Infinity): DetailPr
       : HIGH;
 }
 
+/**
+ * Altitude LOD with hysteresis: a climb, a dive or porpoising around a switch
+ * altitude must not flip the detail window (and repaint every cascade) back
+ * and forth. Finer detail is only adopted clearly below a threshold, coarser
+ * detail only clearly above it. Survey footprints keep their exact profile.
+ */
+export function detailProfileWithHysteresis(
+  current: DetailProfile,
+  altitude: number,
+  frameWidth = Infinity,
+): DetailProfile {
+  const desired = detailProfile(altitude, frameWidth);
+  if (desired === current || frameWidth !== Infinity) return desired;
+  const rank = (profile: DetailProfile) =>
+    profile === CLOSE ? 0 : profile === LOW ? 1 : profile === HIGH ? 2 : -1;
+  const from = rank(current);
+  const to = rank(desired);
+  if (from < 0 || to < 0) return desired;
+  // Boundary crossed between the two profiles, with its dead band.
+  const boundary =
+    Math.min(from, to) === 0
+      ? { altitude: DETAIL_CLOSE_ALTITUDE_M, band: 300 }
+      : { altitude: DETAIL_ALTITUDE_SWITCH_M, band: 450 };
+  if (to < from && altitude > boundary.altitude - boundary.band) return current;
+  if (to > from && altitude < boundary.altitude + boundary.band) return current;
+  return desired;
+}
+
 // Mercator tiles shrink toward the poles. Bound each active working set by the
 // atlas resolution so streaming never evicts its own high-latitude coverage.
-export function tileLayout(geo: GeoTransform, profile: DetailProfile) {
+//
+// Reduced atlases (Apple mobile, half resolution) must stream one zoom level
+// less: the full zooms oversample the halved canvases ~2x per axis, so the
+// working set (~640 colour tiles over Sydney at cruise) far exceeds the
+// compact decoded cache (256) and the 2-wide fetch queue. Parents were
+// evicted before their children landed, painting the checkerboard of sharp
+// rectangles over holes seen in flight. One level less quarters the finest
+// ring, matches the atlas texel size, and keeps parents resident.
+export function tileLayout(geo: GeoTransform, profile: DetailProfile, reducedAtlas = false) {
   const fit = (span: number, tileCount: number, ceiling: number) =>
     Math.min(ceiling, Math.floor(Math.log2(tileCount / (span * geo.normPerMeter))));
-  const far = fit(FAR_WINDOW_METERS, 12, FAR_ZOOM);
-  const mid = fit(MID_WINDOW_METERS, 10.5, MID_ZOOM);
-  const midColor = Math.min(mid + 1, MID_COLOR_ZOOM);
-  const detail = fit(profile.window, 11, DETAIL_DEM_ZOOM);
-  const detailColor = imageryZoom(geo.latDeg, fit(profile.window, 22, profile.zoom));
+  const drop = reducedAtlas ? 1 : 0;
+  const far = fit(FAR_WINDOW_METERS, 12, FAR_ZOOM) - drop;
+  const mid = fit(MID_WINDOW_METERS, 10.5, MID_ZOOM) - drop;
+  const midColor = reducedAtlas ? mid : Math.min(mid + 1, MID_COLOR_ZOOM);
+  const detail = fit(profile.window, 11, DETAIL_DEM_ZOOM) - drop;
+  const detailColor = imageryZoom(geo.latDeg, fit(profile.window, 22, profile.zoom - drop));
   const farDem = [far, far - 1];
   const farColors = [far - 1, far];
-  const midColors = [...farColors, mid, midColor];
+  const midColors = reducedAtlas ? [...farColors, mid] : [...farColors, mid, midColor];
   const detailColors = midColors.slice();
   for (let z = midColor + 1; z <= detailColor; z++) detailColors.push(z);
   return {

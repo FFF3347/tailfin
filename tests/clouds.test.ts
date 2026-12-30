@@ -14,7 +14,10 @@ import {
   createCloudNoise3DTexture,
   createWeatherMapTexture,
 } from '@/atmosphere/clouds/cloud-noise';
-import { cloudResolveSize } from '@/atmosphere/clouds/cloud-raymarch-pass';
+import {
+  cloudResolveSize,
+  computeCappedCloudRTSize,
+} from '@/atmosphere/clouds/cloud-raymarch-pass';
 import { createCloudWindow } from '@/atmosphere/clouds/cloud-window';
 import {
   createCloudSamplingTexture,
@@ -142,6 +145,24 @@ describe('Cirrus cloud sampling', () => {
       Math.round((MAX_CLOUD_RESOLVE_EDGE * 9) / 16),
       MAX_CLOUD_RESOLVE_EDGE,
     ]);
+  });
+
+  it('keeps square cloud texels at the iPhone raw scale (no rectangle artefacts)', () => {
+    const iphone = { scale: 0.18, raw: 256, resolve: 480 };
+    // Portrait drawing buffer ~215x464: the old per-axis 64 px floor
+    // forced 64x84 (texels ~3.4x5.5 screen px, tall rectangles).
+    expect(computeCappedCloudRTSize(215, 464, iphone)).toEqual([39, 84]);
+    expect(computeCappedCloudRTSize(464, 215, iphone)).toEqual([84, 39]);
+    const [w, h] = computeCappedCloudRTSize(215, 464, iphone);
+    expect(Math.abs(w / h - 215 / 464)).toBeLessThan(0.02);
+    // Long-edge cap also preserves aspect on desktop budgets.
+    const [cw, ch] = computeCappedCloudRTSize(1920, 1080, {
+      scale: 0.61,
+      raw: 972,
+      resolve: 1920,
+    });
+    expect(cw).toBe(972);
+    expect(Math.abs(cw / ch - 1920 / 1080)).toBeLessThan(0.02);
   });
 });
 

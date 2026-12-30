@@ -6,6 +6,7 @@ import {
   collectDetailTileJobs,
   collectFarTileJobs,
   collectMidTileJobs,
+  tileFetchPriority,
   type GlobalTileJob,
 } from './tile-scheduler';
 import type { RealEarthTileLoader } from './tile-streamer';
@@ -92,10 +93,32 @@ export function createCascadePumper(deps: CascadePumperDeps): CascadePumper {
           stats.baseTilesTotal += 1;
         } else stats.detailTilesPending += 1;
 
+        // Parents first, then ahead of the aircraft (view-weighted distSq):
+        // the queue must never spend its two compact-touch fetches on fine
+        // tiles behind while the base under the nose is still missing.
+        const priority = tileFetchPriority(job.z, job.distSq);
         const req =
           kind === 'dem'
-            ? tileLoader.loadDemTile(job.geo, job.z, job.x, job.y, timeoutMs, allowFallback)
-            : tileLoader.loadColorTile(job.geo, job.z, job.x, job.y, timeoutMs, allowFallback);
+            ? tileLoader.loadDemTile(
+                job.geo,
+                job.z,
+                job.x,
+                job.y,
+                timeoutMs,
+                allowFallback,
+                false,
+                priority,
+              )
+            : tileLoader.loadColorTile(
+                job.geo,
+                job.z,
+                job.x,
+                job.y,
+                timeoutMs,
+                allowFallback,
+                false,
+                priority,
+              );
 
         promises.push(
           req

@@ -25,6 +25,7 @@ import {
 import { playThunderBurst, SPEED_OF_SOUND_MPS } from './thunder';
 import { createStudio } from './studio';
 import { primedAudioContext } from './audio-unlock';
+import { createAudioLifecycle } from './audio-lifecycle';
 export type { CabinRadioController };
 
 export interface FlightAudioController extends FlightAudioHandle {
@@ -50,12 +51,16 @@ export function createFlightAudio(): FlightAudioController {
   let effectsVolume = 0.68;
 
   let paused = false;
+  let lifecycleSuspended = false;
   let mixTarget = -1;
   function updateMix() {
     if (!graph || disposed) return;
     const station = radio.getRadioState();
     const duck = station.state === 'playing' ? 1 - station.volume * 0.93 : 1;
-    const goal = _muted ? 0 : MASTER_VOLUME * effectsVolume * duck * (paused ? 0.24 : 1);
+    const goal =
+      _muted || lifecycleSuspended
+        ? 0
+        : MASTER_VOLUME * effectsVolume * duck * (paused ? 0.24 : 1);
     if (goal === mixTarget) return;
     mixTarget = goal;
     const gain = graph.masterGain.gain;
@@ -95,6 +100,46 @@ export function createFlightAudio(): FlightAudioController {
     },
   );
 
+  // Leaving the page must silence the reactor definitively: gain to
+  // zero now, radio/studio stopped, and the AudioContext CLOSED — a
+  // merely suspended context was observed staying alive in the
+  // background, reactor audible over other apps. There is deliberately
+  // NO automatic resume on return: the graph is rebuilt only on the
+  // pilot's next gesture (unlockInternal), so a backgrounded or
+  // restored page can never restart audio by itself.
+  function closeForLifecycle(): void {
+    lifecycleSuspended = true;
+    clearThunder();
+    radio.suspend();
+    const ctx = graph?.ctx ?? prepared?.ctx;
+    if (graph) {
+      const now = graph.ctx.currentTime;
+      graph.masterGain.gain.cancelScheduledValues(now);
+      graph.masterGain.gain.setValueAtTime(0, now);
+      mixTarget = -1;
+    }
+    _unlocked = false;
+    if (ctx && ctx.state !== 'closed') void ctx.close().catch(() => {});
+  }
+  const lifecycle = createAudioLifecycle({
+    suspend: closeForLifecycle,
+    resume: () => {},
+    canResume: () => false,
+  });
+  const onVisibilityChange = () =>
+    lifecycle.handle(document.visibilityState === 'hidden' ? 'hidden' : 'visible');
+  const onPageHide = () => lifecycle.handle('pagehide');
+  const onPageShow = () => lifecycle.handle('pageshow');
+  const onBlur = () => lifecycle.handle('blur');
+  const onFocus = () => lifecycle.handle('focus');
+  if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('pagehide', onPageHide);
+    window.addEventListener('pageshow', onPageShow);
+    window.addEventListener('blur', onBlur);
+    window.addEventListener('focus', onFocus);
+  }
+
   function ensureGraph(): AudioGraph | null {
     if (disposed) return null;
     if (graph) return graph;
@@ -105,16 +150,49 @@ export function createFlightAudio(): FlightAudioController {
 
   async function unlockInternal(): Promise<boolean> {
     if (disposed) return false;
+    // Never (re)start audio while the page is hidden, whatever called us.
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden')
+      return false;
+    if (graph && graph.ctx.state === 'closed') {
+      // Context was closed on page leave: drop the dead graph (its
+      // sources can never sound again) and rebuild exactly one fresh
+      // graph on this gesture. No duplicate sources, no ghost resume.
+      try {
+        airdrop?.dispose();
+      } catch {
+        // Already dead with its context.
+      }
+      try {
+        launch?.dispose();
+      } catch {
+        // Already dead with its context.
+      }
+      airdrop = undefined;
+      launch = undefined;
+      radio.resetStudio();
+      graph = null;
+      prepared = prepareEngineAudio();
+    } else if (!graph && prepared?.ctx.state === 'closed') {
+      prepared = prepareEngineAudio();
+    }
     const g = ensureGraph();
     if (!g) return false;
     try {
       await g.ctx.resume();
       if (disposed) return false;
       const wasUnlocked = _unlocked;
+      const wasSuspended = lifecycleSuspended;
       _unlocked = g.ctx.state === 'running';
-      if (_unlocked && !wasUnlocked) {
-        setEffectsVolume(effectsVolume);
-        emit();
+      if (_unlocked) {
+        // Gesture-driven resume after a lifecycle suspend: restore the
+        // mix (gain was forced to zero) and the radio exactly once.
+        lifecycleSuspended = false;
+        mixTarget = -1;
+        if (wasSuspended) radio.resume();
+        if (!wasUnlocked || wasSuspended) {
+          setEffectsVolume(effectsVolume);
+          emit();
+        }
       }
       return _unlocked;
     } catch {
@@ -163,7 +241,8 @@ export function createFlightAudio(): FlightAudioController {
     selectedFlaps: number,
     action?: AircraftActionSound,
   ): void {
-    if (disposed || _muted || !graph || graph.ctx.state !== 'running') return;
+    if (disposed || _muted || lifecycleSuspended || !graph || graph.ctx.state !== 'running')
+      return;
 
     const proximity = action ? 1 / Math.hypot(1, Math.max(0, action.distanceM - 66) / 106) : 1;
     const mix = listenerMix(aircraft, cameraMode, telemetry, rainIntensity, front, proximity);
@@ -211,6 +290,20 @@ export function createFlightAudio(): FlightAudioController {
   function dispose(): void {
     if (disposed) return;
     disposed = true;
+    lifecycle.dispose();
+    if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('pagehide', onPageHide);
+      window.removeEventListener('pageshow', onPageShow);
+      window.removeEventListener('blur', onBlur);
+      window.removeEventListener('focus', onFocus);
+    }
+    // Silence immediately even if graph teardown below is interrupted.
+    if (graph) {
+      const now = graph.ctx.currentTime;
+      graph.masterGain.gain.cancelScheduledValues(now);
+      graph.masterGain.gain.setValueAtTime(0, now);
+    }
     clearThunder();
     listeners.clear();
     radio.dispose();

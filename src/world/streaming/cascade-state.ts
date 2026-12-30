@@ -4,7 +4,11 @@ import {
   sampleDemGridMaxInDisk,
   type AtlasBackingBuffers,
 } from './atlas-buffers';
-import { compositeGlobalColorAtlas } from './atlas-compositor';
+import {
+  beginCompositeGlobalColorAtlas,
+  compositeGlobalColorAtlas,
+  type ColorAtlasCompositeJob,
+} from './atlas-compositor';
 import {
   createDemGridSampler,
   hasWater,
@@ -55,8 +59,30 @@ export interface CascadeStagingTask {
   readonly sampleRows: ReturnType<typeof createDemGridSampler>;
   readonly colorZooms: readonly number[];
   readonly rebuildColor: boolean;
+  /** Colour repaint only: no DEM rebuild, no DEM upload, active rect kept. */
+  readonly colorOnly: boolean;
+  compositeJob: ColorAtlasCompositeJob | null;
+  /** Colour canvas was repainted and still owes its texture upload. */
+  paintedColor: boolean;
   nextRow: number;
-  phase: 'sample' | 'forward' | 'backward' | 'pack' | 'composite';
+  phase: 'sample' | 'forward' | 'backward' | 'pack' | 'composite' | 'uploadDem' | 'uploadColor';
+}
+
+/**
+ * Frame-pacing for the expensive tail of a staging task. The DEM phases
+ * already stop after a small CPU slice; without pacing, the colour
+ * composite and both texture uploads then landed in one frame and froze
+ * the image for 100-200 ms about once a second on compact devices, even
+ * at a healthy average frame rate. `compositeBudgetMs` spreads the paint
+ * over frames, `splitUploads` puts the DEM upload (with the new bounds)
+ * and the colour upload on consecutive frames instead of stacking a
+ * 1536x1536 canvas upload + mipmap generation on the DEM upload frame.
+ * The one-frame cost is colour sampled with the new bounds for a single
+ * frame after a recentre; same-rect repaints have no offset at all.
+ */
+export interface CascadePacing {
+  readonly compositeBudgetMs: number;
+  readonly splitUploads: boolean;
 }
 
 export function createRectFromCenter(cx: number, cz: number, windowMeters: number): AtlasRect {
@@ -190,25 +216,32 @@ export function beginCascadeStagingTask(
   loader: RealEarthTileLoader,
   demZooms: readonly number[],
   colorZooms: readonly number[],
+  options?: { readonly colorOnly?: boolean },
 ): CascadeStagingTask {
-  const rebuildColor = !slot.ready || slot.stagingRequested || slot.colorDirty;
+  const colorOnly = options?.colorOnly === true;
+  const rebuildColor = colorOnly || !slot.ready || slot.stagingRequested || slot.colorDirty;
   slot.dirty = false;
   slot.colorDirty = false;
   slot.stagingRequested = false;
-  const rect = createRectFromCenter(slot.targetCenterX, slot.targetCenterZ, slot.windowMeters);
+  const rect = colorOnly
+    ? slot.activeRect
+    : createRectFromCenter(slot.targetCenterX, slot.targetCenterZ, slot.windowMeters);
   return {
     slot,
     epoch,
     generation: slot.generation,
-    centerX: slot.targetCenterX,
-    centerZ: slot.targetCenterZ,
+    centerX: colorOnly ? slot.activeCenterX : slot.targetCenterX,
+    centerZ: colorOnly ? slot.activeCenterZ : slot.targetCenterZ,
     windowMeters: slot.windowMeters,
     rect,
     sampleRows: createDemGridSampler(loader, geo, rect, slot.demSize, demZooms),
     colorZooms,
     rebuildColor,
+    colorOnly,
+    compositeJob: null,
+    paintedColor: false,
     nextRow: 0,
-    phase: 'sample',
+    phase: colorOnly ? 'composite' : 'sample',
   };
 }
 
@@ -219,6 +252,7 @@ export function stepCascadeStagingTask(
   buffers: AtlasBackingBuffers,
   geo: GeoTransform,
   loader: RealEarthTileLoader,
+  pacing?: CascadePacing,
 ): boolean {
   const { slot } = task;
   if (task.epoch !== currentEpoch || task.generation !== slot.generation) {
@@ -234,7 +268,7 @@ export function stepCascadeStagingTask(
   // Stop after a small CPU slice even when a coastline or dense DEM would
   // otherwise monopolize the main thread for an entire atlas rebuild.
   const deadline = performance.now() + 5;
-  while (task.phase !== 'composite') {
+  while (task.phase !== 'composite' && task.phase !== 'uploadDem' && task.phase !== 'uploadColor') {
     const start = task.nextRow;
     const end = Math.min(start + slot.rowsPerStep, size);
     task.nextRow = end === size ? 0 : end;
@@ -259,27 +293,52 @@ export function stepCascadeStagingTask(
     if (performance.now() >= deadline || task.phase === 'composite') return true;
   }
 
-  if (task.rebuildColor || slot.colorDirty) {
-    compositeGlobalColorAtlas(
-      slot.colorCanvas,
-      buffers.polarScratch,
-      task.rect,
-      geo,
-      loader,
-      task.colorZooms,
-    );
-    slot.colorDirty = false;
-    slot.colorTex.needsUpdate = true;
+  if (task.phase === 'composite') {
+    if (task.rebuildColor || slot.colorDirty) {
+      if (!task.compositeJob) {
+        // Clear before planning: tiles landing while the paint is sliced
+        // over frames re-mark the slot and earn a later repaint instead of
+        // being silently dropped by a clear at the end.
+        slot.colorDirty = false;
+        task.compositeJob = beginCompositeGlobalColorAtlas(
+          slot.colorCanvas,
+          buffers.polarScratch,
+          task.rect,
+          geo,
+          loader,
+          task.colorZooms,
+        );
+      }
+      const budgetMs = pacing?.compositeBudgetMs ?? Number.POSITIVE_INFINITY;
+      if (!task.compositeJob.step(performance.now() + budgetMs)) return true;
+      task.compositeJob = null;
+      task.paintedColor = true;
+    }
+    task.phase = 'uploadDem';
+    // The paint already spent this frame's slice; uploads get their own.
+    if (pacing?.splitUploads && task.paintedColor) return true;
   }
-  slot.demHeights.set(heights);
-  slot.demHalf.set(halfOut);
-  slot.activeCenterX = task.centerX;
-  slot.activeCenterZ = task.centerZ;
-  slot.activeRect = task.rect;
-  slot.ready = true;
-  slot.demTex.needsUpdate = true;
-  slot.uBounds.value.set(task.rect.minX, task.rect.minZ, 1.0 / task.windowMeters, 1.0);
-  slot.lastUploadMs = performance.now();
+
+  if (task.phase === 'uploadDem') {
+    if (!task.colorOnly) {
+      slot.demHeights.set(heights);
+      slot.demHalf.set(halfOut);
+      slot.activeCenterX = task.centerX;
+      slot.activeCenterZ = task.centerZ;
+      slot.activeRect = task.rect;
+      slot.ready = true;
+      slot.demTex.needsUpdate = true;
+      slot.uBounds.value.set(task.rect.minX, task.rect.minZ, 1.0 / task.windowMeters, 1.0);
+      slot.lastUploadMs = performance.now();
+    }
+    task.phase = 'uploadColor';
+    if (pacing?.splitUploads && task.paintedColor) return true;
+  }
+
+  if (task.paintedColor) {
+    slot.colorTex.needsUpdate = true;
+    slot.lastUploadMs = performance.now();
+  }
   return false;
 }
 

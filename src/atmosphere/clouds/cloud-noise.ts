@@ -170,10 +170,10 @@ function trilinearSample3D(
 let cachedNoise3DBytes: Uint8Array | null = null;
 let cachedDetail3DBytes: Uint8Array | null = null;
 
-export function createCloudNoise3DTexture(): THREE.Data3DTexture {
-  const N = NOISE_3D_SIZE;
+export function createCloudNoise3DTexture(size = NOISE_3D_SIZE): THREE.Data3DTexture {
+  const N = size;
   let data = cachedNoise3DBytes;
-  if (!data) {
+  if (!data || data.length !== N * N * N * 4) {
     const lowGrid = 32;
     const hiGrid = 48;
 
@@ -246,10 +246,10 @@ export function createCloudNoise3DTexture(): THREE.Data3DTexture {
   return tex;
 }
 
-export function createCloudDetail3DTexture(): THREE.Data3DTexture {
-  const N = DETAIL_3D_SIZE;
+export function createCloudDetail3DTexture(size = DETAIL_3D_SIZE): THREE.Data3DTexture {
+  const N = size;
   let data = cachedDetail3DBytes;
-  if (!data) {
+  if (!data || data.length !== N * N * N * 4) {
     const lowGrid = 32;
     const hiGrid = 48;
     const d5Grid = samplePeriodicWorley3DGrid(lowGrid, 5, buildWorleyPoints3D(5, 21013));

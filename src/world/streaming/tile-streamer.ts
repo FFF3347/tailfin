@@ -118,6 +118,8 @@ function addBoundedKey(set: Set<string>, key: string): void {
   set.add(key);
 }
 
+type QueuedTileRequest = { run: () => void; cancel: () => void; priority: number; seq: number };
+
 export class RealEarthTileLoader {
   private readonly disposeAbort = new AbortController();
   private epochAbort = new AbortController();
@@ -133,7 +135,8 @@ export class RealEarthTileLoader {
   private readonly inFlightDem = new Map<string, Promise<Float32Array | null>>();
   private readonly inFlightColor = new Map<string, Promise<ColorTileImage | null>>();
 
-  private readonly queue: Array<{ run: () => void; cancel: () => void }> = [];
+  private readonly queue: QueuedTileRequest[] = [];
+  private queueSeq = 0;
   private activeRequests = 0;
   private disposed = false;
 
@@ -260,11 +263,32 @@ export class RealEarthTileLoader {
     }
   }
 
-  private schedule<T>(reqEpoch: number, task: () => Promise<T | null>): Promise<T | null> {
+  private queuedIndex(worst: boolean): number {
+    return this.queue.reduce((pick, item, i) => {
+      if (pick < 0) return i;
+      const held = this.queue[pick]!;
+      const better =
+        item.priority < held.priority || (item.priority === held.priority && item.seq < held.seq);
+      return (worst ? !better : better) ? i : pick;
+    }, -1);
+  }
+
+  private startNextQueued(): void {
+    if (this.activeRequests >= this.runtimeBudget.maxConcurrentRequests) return;
+    const best = this.queuedIndex(false);
+    if (best >= 0) this.queue.splice(best, 1)[0]!.run();
+  }
+
+  private schedule<T>(
+    reqEpoch: number,
+    priority: number,
+    task: () => Promise<T | null>,
+  ): Promise<T | null> {
     return new Promise<T | null>((resolve) => {
       const run = () => {
         if (this.disposed || reqEpoch !== this.epoch) {
           resolve(null);
+          this.startNextQueued();
           return;
         }
         this.activeRequests++;
@@ -275,18 +299,21 @@ export class RealEarthTileLoader {
           )
           .finally(() => {
             this.activeRequests--;
-            const next = this.queue.shift();
-            if (next) next.run();
+            this.startNextQueued();
           });
       };
-      const cancel = () => {
-        resolve(null);
-      };
-      if (this.activeRequests < this.runtimeBudget.maxConcurrentRequests) {
+      const cancel = () => resolve(null);
+      if (!this.queue.length && this.activeRequests < this.runtimeBudget.maxConcurrentRequests) {
         run();
-      } else {
-        this.queue.push({ run, cancel });
+        return;
       }
+      this.queue.push({ run, cancel, priority, seq: this.queueSeq++ });
+      // Bound the backlog: drop lowest priority instead of serving ground
+      // already behind; the next pump re-collects anything still wanted.
+      const maxQueued = this.runtimeBudget.maxConcurrentRequests * 32;
+      while (this.queue.length > maxQueued)
+        this.queue.splice(this.queuedIndex(true), 1)[0]!.cancel();
+      this.startNextQueued();
     });
   }
 
@@ -340,6 +367,7 @@ export class RealEarthTileLoader {
     timeoutMs: number,
     allowProceduralFallback = false,
     requireReal = false,
+    priority = Number.NEGATIVE_INFINITY,
   ): Promise<Float32Array | null> {
     if (!isValidTileY(y, z)) return Promise.resolve(null);
     const wx = wrapTileX(x, z);
@@ -355,7 +383,7 @@ export class RealEarthTileLoader {
     const reqEpoch = this.epoch;
     const epochSignal = this.epochAbort.signal;
 
-    const promise = this.schedule(reqEpoch, async () => {
+    const promise = this.schedule(reqEpoch, priority, async () => {
       try {
         let blob = await mapCache.getBlob('dem', z, wx, y);
         if (!blob) {
@@ -439,6 +467,7 @@ export class RealEarthTileLoader {
     timeoutMs: number,
     allowProceduralFallback = false,
     requireReal = false,
+    priority = Number.NEGATIVE_INFINITY,
   ): Promise<ColorTileImage | null> {
     if (!isValidTileY(y, z)) return Promise.resolve(null);
     const wx = wrapTileX(x, z);
@@ -454,7 +483,7 @@ export class RealEarthTileLoader {
     const reqEpoch = this.epoch;
     const epochSignal = this.epochAbort.signal;
 
-    const promise = this.schedule(reqEpoch, async () => {
+    const promise = this.schedule(reqEpoch, priority, async () => {
       try {
         let blob = await mapCache.getBlob('sat', z, wx, y);
         if (!blob) {

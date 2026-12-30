@@ -10,6 +10,12 @@ export interface CabinRadioController {
 
 export interface CabinRadioInternal extends CabinRadioController {
   syncMuteAndPlayback(muted: boolean): void;
+  /** Page left: stop studio timer/sources and the stream element, keep the station. */
+  suspend(): void;
+  /** Page back: restart the kept station exactly once. */
+  resume(): void;
+  /** Audio context was closed/recreated: drop the studio bound to it. */
+  resetStudio(): void;
   dispose(): void;
 }
 
@@ -24,6 +30,7 @@ export function createCabinRadio(
   let selected: RadioStationId = 'off';
   let volume = 0.55;
   let state: RadioPlaybackState = 'off';
+  let suspended = false;
   let request = 0;
   let waitTimer: number | undefined;
 
@@ -54,6 +61,11 @@ export function createCabinRadio(
   function setRadioStation(id: RadioStationId) {
     if (disposed) return;
     const station = getRadioStation(id);
+    if (suspended) {
+      // Remember the choice only; resume() starts it on page return.
+      selected = station.id;
+      return;
+    }
     if (station.id === selected && state === 'playing') return;
     disconnect();
     selected = station.id;
@@ -122,6 +134,23 @@ export function createCabinRadio(
       return { stationId: selected, volume, state };
     },
     syncMuteAndPlayback: mix,
+    suspend() {
+      if (disposed || suspended) return;
+      suspended = true;
+      // Stops the studio scheduling interval and pauses/removes the
+      // stream element; the selected station is kept for resume.
+      disconnect();
+      if (state !== 'off') state = 'off';
+    },
+    resume() {
+      if (disposed || !suspended) return;
+      suspended = false;
+      if (selected !== 'off') setRadioStation(selected);
+    },
+    resetStudio() {
+      studio?.dispose();
+      studio = null;
+    },
     dispose() {
       if (disposed) return;
       disposed = true;
