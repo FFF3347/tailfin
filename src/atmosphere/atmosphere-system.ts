@@ -164,10 +164,11 @@ export function createAtmosphereClouds(
   // Hidden while volumetric clouds are active on desktop.
   const lightweightClouds = createLightweightClouds(lightweightCloudCount);
   lightweightClouds.group.visible = lightweightCloudLayer;
-  // External-sky (Cloud Lab) state: dome + lightweight layer hidden while an
-  // opaque cloud canvas behind the flight canvas provides the sky.
+  // Cloud Lab objects state: only the lightweight layer hides while
+  // the 3D Cloud Lab clouds are in the scene; the sky dome stays
+  // visible behind them (profondeur réelle lot).
   let lightweightWanted = lightweightCloudLayer;
-  let externalSkyActive = false;
+  let cloudLabObjectsActive = false;
   group.add(lightweightClouds.group);
   disposables.add(() => lightweightClouds.dispose());
   scene.add(group);
@@ -522,11 +523,12 @@ export function createAtmosphereClouds(
     },
     setLightweightCloudsVisible(visible) {
       lightweightWanted = visible;
-      lightweightClouds.group.visible = visible && !externalSkyActive;
+      lightweightClouds.group.visible = visible && !cloudLabObjectsActive;
     },
-    setExternalSkyActive(active) {
-      externalSkyActive = active;
-      rig.skyDome.visible = !active;
+    setCloudLabObjectsActive(active) {
+      cloudLabObjectsActive = active;
+      // Dome deliberately untouched: Cloud Lab clouds are objects
+      // in front of the native sky, not a replacement sky image.
       lightweightClouds.group.visible = lightweightWanted && !active;
     },
     resetTemporalHistory,

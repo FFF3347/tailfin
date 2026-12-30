@@ -1,0 +1,1 @@
+import{Hn as e}from"./vendor-three-C4TntoSD.js";function t(t){return t instanceof e}export{t};

@@ -6,9 +6,10 @@
 //   public/cloud-lab-vol-reel/index.html  built entry, base '../'
 //   public/assets/<chunk>.js|css          built chunks (UTF-8 text only)
 // From public/cloud-lab-vol-reel/, '../' resolves to public/, so runtime
-// assets (../assets/aircraft/…), the vendored engine
-// (../cloud-lab-test/engine/… incl. cells.dat) and ../sw.js all resolve
-// inside the committed tree at any pinned SHA.
+// assets (../assets/aircraft/…) and ../sw.js all resolve inside the
+// committed tree at any pinned SHA. (Profondeur réelle lot: the
+// flight clouds are in-scene objects; the vendored Cloud Lab engine
+// under ../cloud-lab-test/ only serves the isolated test page.)
 //
 // Binary build assets (Draco WASM) are inlined as base64 via
 // TAILFIN_PREVIEW_INLINE=1 so every committed preview file is UTF-8 text.
@@ -91,10 +92,12 @@ if (!index.includes('../assets/')) {
   throw new Error('Preview index.html does not reference ../assets/ — base is wrong.');
 }
 const badgeFound = files.some((file) =>
-  readFileSync(join(root, 'public', file), 'utf8').includes('+ Cloud Lab vol réel'),
+  readFileSync(join(root, 'public', file), 'utf8').includes(
+    '+ Cloud Lab vol réel · profondeur réelle',
+  ),
 );
 if (!badgeFound) {
-  throw new Error('Badge "+ Cloud Lab vol réel" not found in built chunks.');
+  throw new Error('Badge "+ Cloud Lab vol réel · profondeur réelle" not found in built chunks.');
 }
 
 writeFileSync(
@@ -112,8 +115,8 @@ writeFileSync(
     '',
     '- `index.html` : entrée buildée, base `../` (résout vers `public/`).',
     '- Chunks JS/CSS buildés : `public/assets/` (liste dans `preview-files.json`).',
-    '- Assets avion, moteur Cloud Lab (`../cloud-lab-test/engine/`, MIT Lovis Odin)',
-    '  et `cells.dat` : fichiers déjà versionnés, aucun doublon.',
+    '- Assets avion : fichiers déjà versionnés, aucun doublon. Les nuages du vol',
+    '  sont des objets 3D dans la scène (profondeur réelle), sans moteur externe.',
     '',
     'Régénérer : `node scripts/cloud-lab-preview.mjs` après tout changement de code,',
     'puis re-vérifier le badge servi sur le nouveau SHA épinglé.',

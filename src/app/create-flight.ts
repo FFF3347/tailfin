@@ -6,7 +6,6 @@ import { createFlightPipeline } from './flight-pipeline';
 import * as THREE from 'three/webgpu';
 import { createAtmosphereClouds } from '@/atmosphere/atmosphere-system';
 import { createCloudLabSky } from '@/atmosphere/cloud-lab/cloud-lab-sky';
-import { appBaseUrl } from '@engine/core/asset-url';
 import { createFlightAudio } from '@/audio/flight-audio';
 import { registerFlightShortcuts } from '@/aircraft/cockpit-interactions';
 import { resolveCamera } from '@/config/camera-profiles';
@@ -88,19 +87,18 @@ export async function createFlight(
   );
   disposables.add(() => atmosphere.dispose());
 
-  // Cloud Lab live sky (lot « + Cloud Lab vol réel »): opaque WebGL2 cloud
-  // canvas behind the alpha WebGPU canvas. Default on for this lot;
-  // ?cloud-lab=0 starts on the game's own sky. Any failure or sustained
-  // low FPS falls back to the game's sky automatically (see cloud-lab-sky).
-  renderer.setClearColor(0x000000, 0);
+  // Cloud Lab in real flight (lot « profondeur réelle »): 3D cloud
+  // objects inside the WebGPU scene, depth-tested against terrain
+  // and aircraft, native sky dome kept behind them. Default on for
+  // this lot; ?cloud-lab=0 starts on the game's own sky. Creation
+  // failure falls back to the game's sky (see cloud-lab-sky).
   const cloudLabQuery = new URLSearchParams(window.location.search);
   const cloudLab = createCloudLabSky({
     container: ctx.container,
-    flightCanvas: canvas,
-    baseUrl: appBaseUrl(),
+    scene,
     initiallyEnabled: cloudLabQuery.get('cloud-lab') !== '0',
     cleanCapture: cloudLabQuery.get('clean') === '1' || cloudLabQuery.get('hud') === '0',
-    onActiveChange: (active) => atmosphere.setExternalSkyActive?.(active),
+    onActiveChange: (active) => atmosphere.setCloudLabObjectsActive?.(active),
   });
   disposables.add(() => cloudLab.dispose());
 
@@ -325,8 +323,6 @@ export async function createFlight(
 
   const ear = new THREE.Vector3();
   const nose = new THREE.Vector3();
-  const camForward = new THREE.Vector3();
-  const camRight = new THREE.Vector3();
   const stepSimulation = (delta: number, elapsed: number) => {
     const dt = flightTimeStep(delta);
     state.lastElapsed = elapsed;
@@ -362,6 +358,7 @@ export async function createFlight(
       session.applyOriginShift(rebase.shiftX, rebase.shiftZ, rebase.reproject);
       fleet.action?.rebase(rebase.reproject);
       atmosphere.shiftOrigin(rebase.shiftX, rebase.shiftZ);
+      cloudLab.shiftOrigin(rebase.shiftX, rebase.shiftZ);
       camera.position.x -= rebase.shiftX;
       camera.position.z -= rebase.shiftZ;
     }
@@ -411,13 +408,9 @@ export async function createFlight(
       region: state.currentRegion,
     });
 
-    camera.getWorldDirection(camForward);
-    camRight.set(1, 0, 0).applyQuaternion(camera.quaternion);
     cloudLab.update({
       cameraPosition: camera.position,
-      cameraForward: camForward,
-      cameraRight: camRight,
-      cameraFovDeg: camera.fov,
+      aircraftAltitudeM: subject.position.y,
       weather: params.weather,
       sunElevationDeg: params.sunElevation,
       sunAzimuthDeg: params.sunAzimuth,
@@ -581,7 +574,7 @@ export async function createFlight(
     );
   };
   const render = () => {
-    // Cloud sky first, same frame: both canvases present together.
+    // Sync Cloud Lab objects into the scene before rendering it.
     cloudLab.frame();
     if (cityLightingEnabled) {
       try {
@@ -591,8 +584,9 @@ export async function createFlight(
         reportRenderFallback('city lighting', error);
       }
     }
-    // While Cloud Lab presents the sky, the volumetric post pipeline (opaque
-    // output) would hide it: direct scene render only, arming deferred.
+    // While Cloud Lab objects are active, the volumetric post pipeline
+    // would composite a second cloud layer over them: direct scene
+    // render only, arming deferred until they are switched off.
     const cloudLabActive = cloudLab.active;
     if (volumetricStage === 'arming' && !cloudLabActive) {
       volumetricFrames++;
