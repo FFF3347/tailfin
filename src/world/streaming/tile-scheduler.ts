@@ -26,6 +26,12 @@ export interface GlobalTileJob {
   readonly cascade: 'far' | 'mid' | 'detail';
 }
 
+// Fetch priority (lower first): parent tiles before finer children, then
+// view-weighted distance, so the compositor always has a base to paint.
+export function tileFetchPriority(zoom: number, distSq: number): number {
+  return zoom * 1e12 + Math.min(Math.max(distSq, 0), 9e11);
+}
+
 function viewWeightedDistSq(
   tileX: number,
   tileZ: number,

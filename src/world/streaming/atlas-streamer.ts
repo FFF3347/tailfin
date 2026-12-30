@@ -9,7 +9,14 @@ import type {
 import { prepareAtlasSnapshot } from './capture-coverage';
 import { createAtlasBackingBuffers } from './atlas-buffers';
 import { compositeGlobalColorAtlas } from './atlas-compositor';
-import { detailProfile, takeProfile, tileLayout, type SurveyFootprint } from './tile-layout';
+import {
+  detailProfile,
+  detailProfileWithHysteresis,
+  takeProfile,
+  tileLayout,
+  type SurveyFootprint,
+} from './tile-layout';
+import { isAppleMobileDevice } from '@engine/three/device-capabilities';
 import { createCascadePumper, snapCoord } from './cascade-pump';
 import {
   beginCascadeStagingTask,
@@ -133,7 +140,9 @@ export function createAtlasStreamer(init: AtlasStreamerInit): AtlasStreamerHandl
 
   let altitude = init.initialAltitudeMeters ?? 12_000;
   let profile = detailProfile(altitude);
-  let layout = tileLayout(geo, profile);
+  // Half-resolution atlases stream one zoom level less (see tileLayout).
+  const reducedAtlas = isAppleMobileDevice();
+  let layout = tileLayout(geo, profile, reducedAtlas);
   let preloading = true;
   let deferredView: Parameters<AtlasStreamerHandle['updateStreaming']> | undefined;
 
@@ -231,7 +240,7 @@ export function createAtlasStreamer(init: AtlasStreamerInit): AtlasStreamerHandl
     profile = detailProfile(altitude);
     originLabel = label ?? `${lat.toFixed(2)}, ${lon.toFixed(2)}`;
     geo = createGlobalGeoTransform(lat, lon, originLabel);
-    layout = tileLayout(geo, profile);
+    layout = tileLayout(geo, profile, reducedAtlas);
     resetCascadeSlot(farSlot, 0, 0, FAR_WINDOW_METERS);
     resetCascadeSlot(
       midSlot,
@@ -254,7 +263,7 @@ export function createAtlasStreamer(init: AtlasStreamerInit): AtlasStreamerHandl
     const previous = geo;
     const { lat: originLat, lon: originLon } = worldToGeo(previous, aircraftX, aircraftZ);
     geo = createGlobalGeoTransform(originLat, originLon, originLabel);
-    layout = tileLayout(geo, profile);
+    layout = tileLayout(geo, profile, reducedAtlas);
 
     if (activeStagingTask) {
       activeStagingTask.slot.stagingRequested = true;
@@ -286,10 +295,15 @@ export function createAtlasStreamer(init: AtlasStreamerInit): AtlasStreamerHandl
     ): boolean => {
       if (!slot.stagingRequested && !slot.dirty && !slot.colorDirty) return false;
       const elapsed = nowMs - slot.lastUploadMs;
+      // A colour repaint composites and re-uploads the whole atlas in one
+      // frame. On reduced atlases, space those uploads further apart (and
+      // do not let a momentarily empty queue shorten the gap): tiles then
+      // land in fewer, calmer batches instead of making the image jump.
+      const settledGapMs = reducedAtlas ? 650 : 320;
       if (
         slot.ready &&
         elapsed < minIntervalMs &&
-        !(pumper.stats.detailTilesPending === 0 && elapsed >= 320)
+        !(pumper.stats.detailTilesPending === 0 && elapsed >= settledGapMs)
       ) {
         return false;
       }
@@ -321,9 +335,10 @@ export function createAtlasStreamer(init: AtlasStreamerInit): AtlasStreamerHandl
 
     if (!farSlot.ready && trySlot(farSlot, layout.farDem, layout.farColors, 180)) return;
     if (!midSlot.ready && trySlot(midSlot, layout.midDem, layout.midColors, 180)) return;
-    if (trySlot(detailSlot, layout.detailDem, layout.detailColors, 760)) return;
-    if (trySlot(midSlot, layout.midDem, layout.midColors, 1120)) return;
-    trySlot(farSlot, layout.farDem, layout.farColors, 1_850);
+    if (trySlot(detailSlot, layout.detailDem, layout.detailColors, reducedAtlas ? 1_100 : 760))
+      return;
+    if (trySlot(midSlot, layout.midDem, layout.midColors, reducedAtlas ? 1_600 : 1_120)) return;
+    trySlot(farSlot, layout.farDem, layout.farColors, reducedAtlas ? 2_400 : 1_850);
   };
 
   const updateStreaming = (
@@ -348,11 +363,11 @@ export function createAtlasStreamer(init: AtlasStreamerInit): AtlasStreamerHandl
     const farFocusZ = acZ + viewDirZ * FAR_FORWARD_BIAS_M;
     const midFocusX = acX + viewDirX * MID_FORWARD_BIAS_M;
     const midFocusZ = acZ + viewDirZ * MID_FORWARD_BIAS_M;
-    const next = detailProfile(altitude, aim?.width);
+    const next = detailProfileWithHysteresis(profile, altitude, aim?.width);
     const resized = profile !== next;
     if (resized) {
       profile = next;
-      layout = tileLayout(geo, profile);
+      layout = tileLayout(geo, profile, reducedAtlas);
       detailSlot.windowMeters = profile.window;
     }
     const step = Math.min(DETAIL_SNAP_METERS, profile.recenter * 0.5);
@@ -462,7 +477,7 @@ export function createAtlasStreamer(init: AtlasStreamerInit): AtlasStreamerHandl
       if (deferredView) updateStreaming(...deferredView);
       if (footprint) {
         profile = takeProfile(footprint.width);
-        layout = tileLayout(geo, profile);
+        layout = tileLayout(geo, profile, reducedAtlas);
         detailSlot.windowMeters = profile.window;
         pumper.pumpCascade(detailSlot, footprint.x, footprint.z, lastFwdX, lastFwdZ, 1, true);
       }

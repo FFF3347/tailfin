@@ -118,7 +118,7 @@ function featherIncompleteEdges(
     const x = tx + dx;
     const y = ty + dy;
     if (x < minTx || x > maxTx || y < minTy || y > maxTy) continue;
-    const adjacent = loader.peekColorCached(z, x, y);
+    const adjacent = loader.getColorCached(z, x, y);
     if (adjacent && !loader.isFallbackColor(adjacent)) continue;
     if (!masked) {
       masked = true;
@@ -138,7 +138,7 @@ function childrenOpaque(loader: RealEarthTileLoader, z: number, x: number, y: nu
   for (let dy = -1; dy <= 2; dy++) {
     const edge = dy === -1 || dy === 2;
     for (let dx = edge ? 0 : -1; dx <= (edge ? 1 : 2); dx++) {
-      const child = loader.peekColorCached(z, x + dx, y + dy);
+      const child = loader.getColorCached(z, x + dx, y + dy);
       if (!child || loader.isFallbackColor(child)) return false;
     }
   }
@@ -149,6 +149,11 @@ function childrenOpaque(loader: RealEarthTileLoader, z: number, x: number, y: nu
  * Composites continuous global Web Mercator satellite imagery onto `targetCanvas` across
  * ascending zoom levels so higher-resolution tiles progressively sharpen lower-zoom bases
  * with zero hard edges and graceful polar ice/ocean fallback beyond +/-85.05 deg.
+ *
+ * Reads go through getColorCached (not peek) on purpose: painting a tile
+ * marks it recently used, so the bounded decoded cache evicts ground already
+ * behind the aircraft instead of the parents still holding the picture up
+ * while their children stream in.
  */
 export function compositeGlobalColorAtlas(
   targetCanvas: HTMLCanvasElement,
@@ -214,7 +219,7 @@ export function compositeGlobalColorAtlas(
     for (let ty = minTy; ty <= maxTy; ty++) {
       if (!isValidTileY(ty, z)) continue;
       for (let tx = minTx; tx <= maxTx; tx++) {
-        const img = loader.peekColorCached(z, tx, ty);
+        const img = loader.getColorCached(z, tx, ty);
         if (!img) continue;
         // Only skip a parent if the children AND their feather neighbours
         // are resident. The transition strip still needs the parent imagery.
@@ -223,7 +228,7 @@ export function compositeGlobalColorAtlas(
         for (let parent = zi - 1; parent >= 0; parent--) {
           const zoom = zoomsAscending[parent]!;
           const scale = 2 ** (z - zoom);
-          const base = loader.peekColorCached(zoom, Math.floor(tx / scale), Math.floor(ty / scale));
+          const base = loader.getColorCached(zoom, Math.floor(tx / scale), Math.floor(ty / scale));
           if (base && !loader.isFallbackColor(base)) {
             hasRealParent = true;
             break;
