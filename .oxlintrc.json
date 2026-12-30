@@ -109,5 +109,11 @@
       }
     }
   ],
-  "ignorePatterns": ["dist/**", "coverage/**", "node_modules/**", ".agents/**"]
+  "ignorePatterns": [
+    "dist/**",
+    "coverage/**",
+    "node_modules/**",
+    ".agents/**",
+    "public/cloud-lab-test/**"
+  ]
 }

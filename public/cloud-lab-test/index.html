@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Tailfin + Cloud Lab test — nuages volumétriques</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: #182031;
+        color: #fff;
+        font:
+          14px/1.45 system-ui,
+          -apple-system,
+          sans-serif;
+      }
+      canvas {
+        display: block;
+        width: 100vw;
+        height: 100dvh;
+        touch-action: none;
+      }
+      .badge {
+        position: fixed;
+        top: calc(10px + env(safe-area-inset-top));
+        left: 10px;
+        z-index: 3;
+        padding: 7px 12px;
+        border-radius: 999px;
+        background: #f97316;
+        color: #111;
+        font-weight: 800;
+        letter-spacing: 0.02em;
+        box-shadow: 0 4px 18px #0008;
+      }
+      .panel {
+        position: fixed;
+        left: 10px;
+        right: 10px;
+        bottom: calc(10px + env(safe-area-inset-bottom));
+        z-index: 3;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+        pointer-events: none;
+      }
+      .panel > * {
+        pointer-events: auto;
+      }
+      button {
+        min-height: 44px;
+        padding: 10px 16px;
+        border: 0;
+        border-radius: 999px;
+        background: #141721d9;
+        color: #fff;
+        font: inherit;
+        font-weight: 650;
+        cursor: pointer;
+      }
+      button:active {
+        background: #f97316;
+        color: #111;
+      }
+      button:disabled {
+        opacity: 0.45;
+        cursor: wait;
+      }
+      #diag {
+        padding: 8px 12px;
+        border-radius: 12px;
+        background: #000a;
+        font-family: ui-monospace, monospace;
+        font-size: 12.5px;
+        white-space: pre-line;
+      }
+      #hint {
+        width: 100%;
+        text-shadow: 0 1px 8px #000;
+        font-size: 13px;
+        transition: opacity 0.4s;
+      }
+      #hint.dim {
+        opacity: 0.55;
+      }
+      #fallback {
+        position: fixed;
+        inset: 0;
+        z-index: 10;
+        display: none;
+        place-items: center;
+        padding: 24px;
+        background: linear-gradient(#87b5d9, #e8eef4 55%, #b8c7d4);
+        color: #17324a;
+        text-align: center;
+      }
+      #fallback.show {
+        display: grid;
+      }
+      #fallback .card {
+        max-width: 520px;
+        background: #ffffffd9;
+        border-radius: 20px;
+        padding: 24px;
+        box-shadow: 0 12px 40px #17324a33;
+      }
+      a {
+        color: inherit;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="badge">+ Cloud Lab test</div>
+    <canvas id="sky" aria-label="Traversée de nuages volumétriques Cloud Lab"></canvas>
+
+    <div id="fallback" role="alert">
+      <div class="card">
+        <h1>Nuages volumétriques indisponibles</h1>
+        <p id="fallback-reason">
+          WebGL2 est absent ou désactivé dans ce navigateur : la traversée Cloud Lab ne peut pas
+          démarrer ici. Le reste de Tailfin n'est pas concerné par cette page de test isolée.
+        </p>
+        <p>
+          En mobilité / Tactile : réessaie dans un navigateur récent avec l'accélération graphique
+          activée, puis recharge cette page.
+        </p>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div id="hint">
+        Tactile : glisse un doigt sur l'écran pour regarder autour · En mobilité, laisse tourner
+        2–3 min et surveille aspect, FPS, fluidité de traversée et chauffe.
+      </div>
+      <button id="toggle" type="button" disabled>Pause</button>
+      <button id="restart" type="button" disabled>Reprendre la traversée</button>
+      <div id="diag">DIAG · chargement du moteur et de cells.dat (≈ 3,5 Mo)…</div>
+    </div>
+
+    <script type="module">
+      // Tailfin standalone test page — Cloud Lab engine vendored unchanged in ./engine/
+      // Cloud Lab © 2026 Lovis Odin, MIT License: see LICENSE-cloud-lab.txt and README.md here.
+      // Source: https://github.com/lovisdotio/cloud-lab @ ca81df11147cdfc32b9a65cac83fc8c7dc6e5ba3
+      const canvas = document.querySelector('#sky');
+      const diag = document.querySelector('#diag');
+      const hint = document.querySelector('#hint');
+      const toggle = document.querySelector('#toggle');
+      const restart = document.querySelector('#restart');
+      const fallback = document.querySelector('#fallback');
+      const fallbackReason = document.querySelector('#fallback-reason');
+
+      // Once halted (no WebGL2, context lost, render error) the rAF loop stops
+      // and the fallback stays up: no drawing into a dead context.
+      let halted = false;
+      function showFallback(message) {
+        halted = true;
+        if (message) fallbackReason.textContent = message;
+        fallback.classList.add('show');
+        diag.textContent = 'DIAG · WebGL2 indisponible · repli affiché';
+        hint.hidden = true;
+        toggle.hidden = true;
+        restart.hidden = true;
+        toggle.disabled = true;
+        restart.disabled = true;
+      }
+
+      // Registered before the engine loads, so a loss during startup is caught too.
+      canvas.addEventListener('webglcontextlost', (event) => {
+        event.preventDefault();
+        showFallback(
+          'Le contexte graphique WebGL2 a été perdu (mémoire graphique ou onglet en ' +
+            'arrière-plan). Recharge la page pour relancer la traversée Cloud Lab.',
+        );
+      });
+
+      // WebGL2 absent fallback, checked before loading the engine modules.
+      const probe = document.createElement('canvas');
+      if (!probe.getContext('webgl2')) {
+        showFallback();
+      } else {
+        start().catch((error) => {
+          if (halted) return; // context-lost fallback already explains it
+          showFallback(
+            'Le moteur Cloud Lab n’a pas pu démarrer (' +
+              (error?.message || error) +
+              '). Vérifie la connexion (fichier cells.dat ≈ 3,5 Mo) puis recharge la page.',
+          );
+        });
+      }
+
+      async function start() {
+        const [{ createCloudRenderer }, { Camera }, { recipe }] = await Promise.all([
+          import('./engine/index.mjs'),
+          import('./camera.mjs'),
+          import('./experiences.mjs'),
+        ]);
+
+        const state = recipe('passage');
+        const rig = new Camera(state.cloud, innerWidth / innerHeight);
+        rig.setMode('fly', 'passage');
+
+        const engine = await createCloudRenderer(canvas);
+
+        // Adaptive quality: quality 0 (movement) + reduced, self-tuning canvas resolution.
+        // Start from a modest pixel budget, then step down/up from measured FPS.
+        let pixelBudget = 650_000;
+        const MIN_BUDGET = 200_000;
+        const MAX_BUDGET = 950_000;
+        const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        let playing = !reducedMotion;
+        let time = 0;
+        let last = null;
+        let frames = 0;
+        let fpsWindowStart = performance.now();
+        let fps = 0;
+        let worstFrameMs = 0;
+        let lastFrameAt = null;
+        let adaptCooldownUntil = 0;
+        let slowGapStreak = 0;
+
+        function resize() {
+          const scale = Math.min(
+            devicePixelRatio || 1,
+            Math.sqrt(pixelBudget / Math.max(1, innerWidth * innerHeight)),
+          );
+          canvas.width = Math.max(1, Math.round(innerWidth * scale));
+          canvas.height = Math.max(1, Math.round(innerHeight * scale));
+          rig.resize(innerWidth / innerHeight);
+        }
+
+        function render() {
+          rig.seek(time);
+          // quality 0 favours motion; accumulate:false avoids temporal smear while traversing.
+          engine.draw(state, rig.view, time, { quality: 0, accumulate: false });
+        }
+
+        // Any render failure (lost context, shader/GPU error) shows the fallback
+        // instead of leaving a frozen canvas with stale controls.
+        function safeRender() {
+          if (halted) return;
+          try {
+            render();
+          } catch (error) {
+            showFallback(
+              'Le rendu Cloud Lab s’est interrompu (' +
+                (error?.message || error) +
+                '). Recharge la page pour relancer la traversée.',
+            );
+          }
+        }
+
+        // The FPS window must only ever cover continuous playback. Reset it on
+        // resume, restart, return from background and resize, with a short
+        // grace period, so pause/hidden time can never read as low FPS and
+        // trigger an unwarranted resolution drop.
+        function resetDiagWindow(now = performance.now(), keepSlowGapStreak = false) {
+          if (!keepSlowGapStreak) slowGapStreak = 0;
+          frames = 0;
+          fpsWindowStart = now;
+          worstFrameMs = 0;
+          last = null;
+          lastFrameAt = null;
+          adaptCooldownUntil = Math.max(adaptCooldownUntil, now + 1500);
+        }
+
+        function pausedDiag() {
+          diag.textContent =
+            'DIAG · pause' +
+            (reducedMotion && time === 0 ? ' (mouvement réduit)' : '') +
+            ' · ' +
+            canvas.width +
+            '×' +
+            canvas.height +
+            ' px · t=' +
+            time.toFixed(0) +
+            ' s\nFPS mesurés à la reprise (bouton Reprendre)';
+        }
+
+        function updateDiag(now) {
+          const elapsed = (now - fpsWindowStart) / 1000;
+          if (elapsed < 0.5) return;
+          fps = frames / elapsed;
+          frames = 0;
+          fpsWindowStart = now;
+          diag.textContent =
+            'DIAG · ' +
+            fps.toFixed(0) +
+            ' FPS · pire image ' +
+            worstFrameMs.toFixed(0) +
+            ' ms\n' +
+            canvas.width +
+            '×' +
+            canvas.height +
+            ' px · qualité 0 (mouvement) · budget ' +
+            Math.round(pixelBudget / 1000) +
+            ' kpx · t=' +
+            time.toFixed(0) +
+            ' s';
+          worstFrameMs = 0;
+
+          // Adaptive resolution: protect fluidity first, recover detail only with headroom.
+          if (playing && now > adaptCooldownUntil) {
+            if (fps < 24 && pixelBudget > MIN_BUDGET) {
+              pixelBudget = Math.max(MIN_BUDGET, Math.round(pixelBudget * 0.72));
+              adaptCooldownUntil = now + 2500;
+              resize();
+            } else if (fps > 52 && pixelBudget < MAX_BUDGET) {
+              pixelBudget = Math.min(MAX_BUDGET, Math.round(pixelBudget * 1.18));
+              adaptCooldownUntil = now + 4000;
+              resize();
+            }
+          }
+        }
+
+        function tick(now) {
+          if (halted) return;
+          // Schedule first: an exception below can never silently kill the loop;
+          // showFallback sets halted, so the next frame stops cleanly.
+          requestAnimationFrame(tick);
+          try {
+            if (!playing) {
+              last = now;
+              lastFrameAt = null;
+              return;
+            }
+            if (lastFrameAt !== null && now - lastFrameAt > 1000) {
+              slowGapStreak++;
+              if (slowGapStreak === 1) {
+                // One long gap without a visibility event (backgrounded tab,
+                // stall): discard the window instead of counting it as slow
+                // frames. Repeated gaps are genuinely slow rendering, though:
+                // measure those honestly so adaptation can drop the budget
+                // instead of leaving DIAG stuck on "mesure FPS…".
+                resetDiagWindow(now, true);
+              } else {
+                worstFrameMs = Math.max(worstFrameMs, now - lastFrameAt);
+              }
+            } else if (lastFrameAt !== null) {
+              slowGapStreak = 0;
+              worstFrameMs = Math.max(worstFrameMs, now - lastFrameAt);
+            }
+            lastFrameAt = now;
+            time += Math.min(0.1, (now - (last ?? now)) / 1000);
+            render();
+            frames++;
+            updateDiag(now);
+            last = now;
+          } catch (error) {
+            showFallback(
+              'Le rendu Cloud Lab s’est interrompu (' +
+                (error?.message || error) +
+                '). Recharge la page pour relancer la traversée.',
+            );
+          }
+        }
+
+        function label() {
+          toggle.textContent = playing ? 'Pause' : 'Reprendre';
+        }
+        toggle.addEventListener('click', () => {
+          if (halted) return;
+          playing = !playing;
+          label();
+          if (playing) {
+            resetDiagWindow();
+            diag.textContent = 'DIAG · mesure FPS…';
+          } else {
+            safeRender();
+            if (!halted) pausedDiag();
+          }
+        });
+        restart.addEventListener('click', () => {
+          if (halted) return;
+          time = 0;
+          rig.setMode('fly', 'passage');
+          playing = true;
+          label();
+          resetDiagWindow();
+          diag.textContent = 'DIAG · mesure FPS…';
+          safeRender();
+        });
+
+        // Tactile / souris : glisser pour regarder autour (interrompt le guidage, pas le temps).
+        let drag = null;
+        canvas.addEventListener('pointerdown', (event) => {
+          if (halted) return;
+          drag = { x: event.clientX, y: event.clientY };
+          canvas.setPointerCapture(event.pointerId);
+          hint.classList.add('dim'); // gesture understood: stop shouting the hint
+        });
+        canvas.addEventListener('pointermove', (event) => {
+          if (!drag || halted) return;
+          rig.rotate((event.clientX - drag.x) * 0.004, (event.clientY - drag.y) * 0.004);
+          drag = { x: event.clientX, y: event.clientY };
+          if (!playing) safeRender();
+        });
+        const endDrag = () => {
+          drag = null;
+        };
+        canvas.addEventListener('pointerup', endDrag);
+        canvas.addEventListener('pointercancel', endDrag);
+
+        addEventListener('resize', () => {
+          if (halted) return;
+          resize();
+          resetDiagWindow(); // rotation/resize hitch is not a sustained FPS drop
+          safeRender();
+          if (!halted && !playing) pausedDiag();
+        });
+        document.addEventListener('visibilitychange', () => {
+          // Both ways: hidden time must never enter the FPS window, and the
+          // first frames back get the same grace period as a resume.
+          resetDiagWindow();
+          if (halted) return;
+          if (playing && !document.hidden) diag.textContent = 'DIAG · mesure FPS…';
+          if (!playing) pausedDiag();
+        });
+
+        resize();
+        label();
+        safeRender();
+        if (halted) return;
+        // Buttons only become usable once the engine actually rendered a frame.
+        toggle.disabled = false;
+        restart.disabled = false;
+        resetDiagWindow();
+        if (playing) diag.textContent = 'DIAG · mesure FPS…';
+        else pausedDiag();
+        requestAnimationFrame(tick);
+      }
+    </script>
+  </body>
+</html>

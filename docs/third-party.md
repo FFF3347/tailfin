@@ -49,6 +49,13 @@ On this browser, IndexedDB stores photos and view metadata. Local storage holds 
 
 [Flyby](sharing.md) codes can contain a landmark ID, precise coordinates or a full view. Opening a `?flight=` link sends the code to the site and may put it in request logs and browser history. The page’s `strict-origin` referrer policy keeps the query out of subsequent resource referrers. The app never uploads the album or includes livery text in a code. **Share** passes a code or link and the `#Tailfin` caption to the system share sheet. If sharing is unavailable, Tailfin tries to copy the message to the clipboard. The paste button reads the clipboard only when pressed. Pasted links are parsed locally. Flying to a place loads the usual map data.
 
+The isolated Cloud Lab test page (`public/cloud-lab-test/`) vendors the
+[Cloud Lab](https://github.com/lovisdotio/cloud-lab) volumetric cloud renderer by Lovis Odin
+under the MIT License (Copyright (c) 2026 Lovis Odin), copied at commit
+`ca81df11147cdfc32b9a65cac83fc8c7dc6e5ba3`; the full license text ships beside it as
+`public/cloud-lab-test/LICENSE-cloud-lab.txt`. It loads only its neighbouring files and makes
+no external request.
+
 Packaged software includes [Three.js](https://github.com/mrdoob/three.js), its [Draco decoder](https://github.com/google/draco), [React](https://github.com/facebook/react), [i18next](https://github.com/i18next/i18next), [react-i18next](https://github.com/i18next/react-i18next), [Lucide](https://lucide.dev/license), [Pbf](https://github.com/mapbox/pbf) and [vector-tile-js](https://github.com/mapbox/vector-tile-js). See the [manifest](../package.json) and [lockfile](../pnpm-lock.yaml) for the full dependency graph. Run `pnpm licenses list --prod` to inspect runtime package licenses.
 
 The README loads project badges from [Shields.io](https://shields.io/) and the star chart from [Star History](https://www.star-history.com/). The [Contributors workflow](https://github.com/felixpy/tailfin/actions/workflows/contributors.yml) builds the portrait gallery daily from public GitHub profiles. The game sends no flight data to these services.

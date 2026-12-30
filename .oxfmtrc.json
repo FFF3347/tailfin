@@ -3,5 +3,11 @@
   "singleQuote": true,
   "printWidth": 100,
   "sortPackageJson": false,
-  "ignorePatterns": ["pnpm-lock.yaml", "dist/**", "coverage/**", ".agents/**"]
+  "ignorePatterns": [
+    "pnpm-lock.yaml",
+    "dist/**",
+    "coverage/**",
+    ".agents/**",
+    "public/cloud-lab-test/**"
+  ]
 }
