@@ -11,6 +11,7 @@ import {
   cloudLabViewFromCamera,
   cloudLabWrapSpanKm,
   CLOUD_LAB_BUDGET,
+  CLOUD_LAB_FOREGROUND_FLOOR,
   CLOUD_LAB_FRAME,
   CLOUD_LAB_SPAN_KM,
   MANUAL_PRESETS,
@@ -25,10 +26,12 @@ import {
   wrapCloudCoord,
 } from '@/atmosphere/cloud-lab/cloud-lab-sync';
 import {
+  cloudLabForegroundSampleUv,
   cloudLabVeilAlpha,
   CLOUD_LAB_VEIL_ALPHA_CAP,
   CLOUD_LAB_VEIL_BAND_CAP,
   CLOUD_LAB_VEIL_CENTRE_FLOOR,
+  CLOUD_LAB_VEIL_PRESENCE_FLOOR,
 } from '@/atmosphere/cloud-lab/cloud-lab-veil';
 
 const DEG = Math.PI / 180;
@@ -191,7 +194,8 @@ describe('Cloud Lab live sky wiring', () => {
   const flight = readFileSync('src/app/create-flight.ts', 'utf8');
 
   it('shows the lot badge, DIAG and manual toggle with mobile wording', () => {
-    expect(sky).toContain('+ Cloud Lab vol réel · horizon bas');
+    expect(sky).toContain('+ Cloud Lab vol réel · nuages devant terrain');
+    expect(sky).toContain('nuages devant terrain ');
     expect(sky).toContain('DIAG Cloud Lab');
     expect(sky).toContain('repli ciel Tailfin');
     expect(sky).toContain('En mobilité');
@@ -379,51 +383,43 @@ describe('Cloud Lab horizon-bas framing', () => {
   });
 });
 
-describe('Cloud Lab traversal veil', () => {
+describe('Cloud Lab permanent foreground clouds (nuages devant terrain)', () => {
   const eyeAt = (family: keyof typeof CLOUD_LAB_FRAME, flownKm: number, altKm = 1.5) =>
     cloudLabAheadEye(family, 0, flownKm, 0, altKm);
 
-  it('peaks during a passage episode and clears between episodes', () => {
-    // First episode peaks at 2.5 km flown (0.5 km plateau); episodes
-    // are tightened to ~2.1 km wide, so 1.2 km either side of the peak
-    // and at 6 km only the faint ambient proximity term (≤0.04)
-    // remains — under the veil shader's 0.08 episode gate, i.e. alpha
-    // exactly 0 between passages, never a permanent whiteout/ghost.
+  it('never switches off: high floor outside episodes, bonus inside', () => {
+    // First episode peaks at 2.5 km flown (0.5 km plateau). Between
+    // episodes the strength returns to the per-family floor plus the
+    // proximity bonus — never to zero. That floor is the fix for
+    // « nuages toujours au-delà de la ligne d'horizon »: the layer is
+    // in front of the terrain permanently, episodes only thicken it.
     const peak = cloudLabTraversalStrength('cumulus', eyeAt('cumulus', 2.5), 2.5);
     const trough = cloudLabTraversalStrength('cumulus', eyeAt('cumulus', 6), 6);
-    expect(peak).toBeGreaterThan(0.6);
-    expect(cloudLabTraversalStrength('cumulus', eyeAt('cumulus', 2.3), 2.3)).toBeGreaterThan(0.6);
-    expect(cloudLabTraversalStrength('cumulus', eyeAt('cumulus', 2.7), 2.7)).toBeGreaterThan(0.6);
-    expect(trough).toBeLessThanOrEqual(0.04);
-    expect(cloudLabTraversalStrength('cumulus', eyeAt('cumulus', 1.3), 1.3)).toBeLessThanOrEqual(
-      0.04,
-    );
-    expect(cloudLabTraversalStrength('cumulus', eyeAt('cumulus', 3.7), 3.7)).toBeLessThanOrEqual(
-      0.04,
-    );
-    // Counted duty cycle: over 70 km sampled every 0.05 km, the gate
-    // (strength > 0.08) is open for a minority of the flight only.
-    let samples = 0;
-    let gateOpen = 0;
-    for (let flownKm = 0; flownKm <= 70; flownKm += 0.05) {
-      samples += 1;
-      if (cloudLabTraversalStrength('cumulus', eyeAt('cumulus', flownKm), flownKm) > 0.08) {
-        gateOpen += 1;
-      }
+    expect(CLOUD_LAB_FOREGROUND_FLOOR.cumulus).toBeGreaterThanOrEqual(0.55);
+    expect(peak).toBeGreaterThan(0.8);
+    expect(trough).toBeGreaterThanOrEqual(CLOUD_LAB_FOREGROUND_FLOOR.cumulus);
+    expect(peak).toBeGreaterThan(trough + 0.1);
+    for (const flownKm of [0, 1.3, 3.7, 6, 13, 40]) {
+      expect(
+        cloudLabTraversalStrength('cumulus', eyeAt('cumulus', flownKm), flownKm),
+      ).toBeGreaterThanOrEqual(CLOUD_LAB_FOREGROUND_FLOOR.cumulus);
     }
-    expect(samples).toBe(1401);
-    expect(gateOpen / samples).toBeGreaterThan(0.1);
-    expect(gateOpen / samples).toBeLessThan(0.35);
-    // Episodes repeat every 7 km and strength stays bounded everywhere.
+    // Counted sweep: every family, 70 km sampled every 0.25 km, the
+    // strength never drops below its floor and stays bounded.
+    let samples = 0;
     for (const family of Object.keys(CLOUD_LAB_FRAME) as (keyof typeof CLOUD_LAB_FRAME)[]) {
+      expect(CLOUD_LAB_FOREGROUND_FLOOR[family]).toBeGreaterThanOrEqual(0.34);
       for (let flownKm = 0; flownKm <= 70; flownKm += 0.25) {
         const strength = cloudLabTraversalStrength(family, eyeAt(family, flownKm), flownKm);
-        expect(strength).toBeGreaterThanOrEqual(0);
+        samples += 1;
+        expect(strength).toBeGreaterThanOrEqual(CLOUD_LAB_FOREGROUND_FLOOR[family]);
         expect(strength).toBeLessThanOrEqual(0.92);
       }
     }
+    expect(samples).toBe(8 * 281);
+    // Episodes repeat every 7 km on top of the permanent floor.
     const secondPeak = cloudLabTraversalStrength('cumulus', eyeAt('cumulus', 9.5), 9.5);
-    expect(secondPeak).toBeGreaterThan(0.6);
+    expect(secondPeak).toBeGreaterThan(0.8);
   });
 
   it('grows with formation proximity and deck-altitude proximity', () => {
@@ -459,8 +455,12 @@ describe('Cloud Lab traversal veil', () => {
       2.5,
     );
     expect(deckLow).toBeGreaterThan(deckHigh);
-    // Wispy cirrus never veils as hard as a cumulus passage.
-    expect(cloudLabTraversalStrength('cirrus', eyeAt('cirrus', 2.5), 2.5)).toBeLessThan(0.45);
+    // Wispy cirrus has a lower floor/ceiling than a cumulus tower,
+    // but still never switches off.
+    expect(cloudLabTraversalStrength('cirrus', eyeAt('cirrus', 2.5), 2.5)).toBeLessThan(0.65);
+    expect(cloudLabTraversalStrength('cirrus', eyeAt('cirrus', 6), 6)).toBeGreaterThanOrEqual(
+      CLOUD_LAB_FOREGROUND_FLOOR.cirrus,
+    );
   });
 
   it('places the horizon band above centre when looking down', () => {
@@ -472,53 +472,111 @@ describe('Cloud Lab traversal veil', () => {
     expect(cloudLabHorizonUvY(80 * DEG, 46)).toBeGreaterThanOrEqual(-0.25);
   });
 
-  it('veil alpha is exactly 0 outside an episode, whatever the pixel', () => {
-    // Worst case for a ghost: white core + max wisp + on the horizon
-    // band, at screen edge and centre. Ambient-only strengths (the
-    // proximity term caps at 0.04) must still produce no alpha.
-    for (const strength of [0, 0.02, 0.04, 0.08]) {
-      for (const centre of [0, 0.8, 2]) {
-        expect(
-          cloudLabVeilAlpha({
-            color: [0.97, 0.96, 0.94],
-            strength,
-            horizonDist: 0,
-            centre,
-            wisp: 1,
-          }),
-        ).toBe(0);
-      }
+  it('alpha > 0 below the horizon outside any episode, golden pixel', () => {
+    // The regression Fred reported: hors épisode, sous l'horizon, un
+    // cumulus doré doit déjà être devant le terrain. Trough strength
+    // (6 km flown, no episode), golden pixel, deep below the horizon,
+    // no wisp help: alpha is strong at the edge, present on the wing,
+    // bounded at centre.
+    const trough = cloudLabTraversalStrength('cumulus', eyeAt('cumulus', 6), 6);
+    const golden = [1, 0.72, 0.42] as const;
+    const edge = cloudLabVeilAlpha({
+      color: golden,
+      strength: trough,
+      horizonDist: -0.25,
+      centre: 2,
+      wisp: 0,
+    });
+    expect(edge).toBeGreaterThan(0.35);
+    const wing = cloudLabVeilAlpha({
+      color: golden,
+      strength: trough,
+      horizonDist: -0.25,
+      centre: 0.85,
+      wisp: 0,
+    });
+    expect(wing).toBeGreaterThan(0.18);
+    expect(wing).toBeLessThan(edge);
+    const centre = cloudLabVeilAlpha({
+      color: golden,
+      strength: trough,
+      horizonDist: -0.25,
+      centre: 0,
+      wisp: 0,
+    });
+    expect(centre).toBeGreaterThan(0);
+    expect(centre).toBeLessThanOrEqual(0.15);
+    // Even at the bare family floor (no proximity bonus at all) and
+    // even if strength were handed in as 0, the shader presence floor
+    // keeps the layer present: no gate can zero it.
+    expect(CLOUD_LAB_VEIL_PRESENCE_FLOOR).toBeGreaterThanOrEqual(0.5);
+    for (const strength of [CLOUD_LAB_FOREGROUND_FLOOR.cumulus, 0]) {
+      expect(
+        cloudLabVeilAlpha({ color: golden, strength, horizonDist: -0.25, centre: 2, wisp: 0 }),
+      ).toBeGreaterThan(0.2);
     }
-    // And it does close during a passage peak.
-    const peak = cloudLabTraversalStrength('cumulus', eyeAt('cumulus', 2.5), 2.5);
-    expect(
-      cloudLabVeilAlpha({
-        color: [0.97, 0.96, 0.94],
-        strength: peak,
-        horizonDist: 0.3,
-        centre: 2,
-        wisp: 0,
-      }),
-    ).toBeGreaterThan(0.4);
+    // Envelope: same golden pixel veils harder below the horizon
+    // (terrain zone) than high in the sky.
+    const high = cloudLabVeilAlpha({
+      color: golden,
+      strength: trough,
+      horizonDist: 0.35,
+      centre: 2,
+      wisp: 0,
+    });
+    expect(edge).toBeGreaterThan(high + 0.1);
   });
 
-  it('hard saturation gate: pale blue / golden sky veils ~nothing, white core does', () => {
-    const at = (color: readonly [number, number, number]) =>
-      cloudLabVeilAlpha({ color, strength: 0.9, horizonDist: 0.3, centre: 2, wisp: 0 });
-    // Bright near-neutral cloud core: full veil.
-    expect(at([0.97, 0.96, 0.94])).toBeGreaterThan(0.5);
-    // Pale blue sky, golden horizon, pale gold: saturation kills them
-    // even at maximum strength, where the old soft gate gave ~0.5.
-    expect(at([0.72, 0.82, 0.94])).toBeLessThan(0.02);
-    expect(at([1, 0.72, 0.42])).toBeLessThan(0.02);
-    expect(at([0.96, 0.84, 0.64])).toBeLessThan(0.02);
-    // Pale blue-grey: strongly reduced, not a copy of the sky.
-    expect(at([0.8, 0.86, 0.92])).toBeLessThan(0.08);
+  it('no saturation gate: golden cores veil, saturated blue sky stays weak', () => {
+    const at = (color: readonly [number, number, number], horizonDist = -0.25) =>
+      cloudLabVeilAlpha({ color, strength: 0.9, horizonDist, centre: 2, wisp: 0 });
+    // Golden / pale-gold / white cores: full foreground veil below
+    // the horizon. The old hard saturation gate gave these ~0.
+    expect(at([1, 0.72, 0.42])).toBeGreaterThan(0.4);
+    expect(at([0.96, 0.84, 0.64])).toBeGreaterThan(0.4);
+    expect(at([0.97, 0.96, 0.94])).toBeGreaterThan(0.35);
+    // Saturated blue sky: blue-excess penalty keeps it weak, below
+    // the horizon and high in the sky, even at maximum strength.
+    expect(at([0.72, 0.82, 0.94])).toBeLessThan(0.08);
+    expect(at([0.72, 0.82, 0.94], 0.35)).toBeLessThan(0.08);
+    // On the horizon line the haze band adds a little, still weak.
+    expect(at([0.72, 0.82, 0.94], 0)).toBeLessThan(0.13);
+    expect(at([1, 0.72, 0.42])).toBeGreaterThan(at([0.72, 0.82, 0.94]) * 5);
   });
 
-  it('band capped at 0.12 inside keepClear, global cap 0.55, centre protected', () => {
+  it('foreground sampling pulls above-horizon mass over the low terrain', () => {
+    // Chase framing horizon uvY ~0.708. A fragment just below the
+    // horizon (upper terrain band) samples above the horizon line;
+    // a fragment deep in the terrain samples near the horizon, far
+    // above itself. That is the mass crossing the skyline.
+    const horizon = 0.708;
+    const [, justBelowY] = cloudLabForegroundSampleUv([0.5, horizon - 0.1], horizon);
+    expect(justBelowY).toBeGreaterThan(horizon);
+    const [, deepY] = cloudLabForegroundSampleUv([0.5, 0.35], horizon);
+    expect(deepY).toBeGreaterThan(0.35 + 0.25);
+    expect(deepY).toBeLessThanOrEqual(horizon);
+    // Zoom: off-centre fragments sample closer to centre (mass
+    // magnified), and samples stay inside the texture.
+    const [edgeX] = cloudLabForegroundSampleUv([0.95, 0.4], horizon);
+    expect(edgeX).toBeLessThan(0.95);
+    expect(edgeX).toBeGreaterThan(0.5);
+    for (const uv of [
+      [0, 0],
+      [1, 1],
+      [0, 1],
+      [1, 0],
+    ] as const) {
+      const [x, y] = cloudLabForegroundSampleUv(uv, horizon);
+      expect(x).toBeGreaterThanOrEqual(0.02);
+      expect(x).toBeLessThanOrEqual(0.98);
+      expect(y).toBeGreaterThanOrEqual(0.02);
+      expect(y).toBeLessThanOrEqual(0.98);
+    }
+  });
+
+  it('band capped at 0.18 inside keepClear, global cap 0.55, centre protected', () => {
     // Band alone (black pixel, no wisp, on the horizon, peak strength):
-    // 0.12 cap × 0.35 cloudiness floor at the edge, ×0.22 at centre —
+    // 0.18 cap × 0.25 cloudiness floor at the edge, ×0.18 at centre —
     // the ratio proves the band is inside the keep-clear.
     const bandEdge = cloudLabVeilAlpha({
       color: [0, 0, 0],
@@ -534,17 +592,19 @@ describe('Cloud Lab traversal veil', () => {
       centre: 0,
       wisp: 0,
     });
-    expect(bandEdge).toBeCloseTo(CLOUD_LAB_VEIL_BAND_CAP * 0.35);
+    expect(bandEdge).toBeCloseTo(CLOUD_LAB_VEIL_BAND_CAP * 0.25);
     expect(bandEdge).toBeLessThanOrEqual(CLOUD_LAB_VEIL_BAND_CAP);
     expect(bandCentre / bandEdge).toBeCloseTo(CLOUD_LAB_VEIL_CENTRE_FLOOR);
-    // Everything maxed: edge hits the 0.55 global cap, centre stays
-    // ≤ (0.55 + 0.12) × 0.22 ≈ 0.147 so the aircraft stays readable.
+    // Everything maxed: edge hits the 0.55 anti-whiteout cap, centre
+    // stays ≤ (0.55 + 0.18) × 0.18 ≈ 0.131 so the aircraft stays
+    // readable while the wings (centre 0.85) are genuinely veiled.
     const maxed = { color: [1, 1, 1] as const, strength: 0.92, horizonDist: 0, wisp: 1 };
     expect(cloudLabVeilAlpha({ ...maxed, centre: 2 })).toBe(CLOUD_LAB_VEIL_ALPHA_CAP);
     expect(cloudLabVeilAlpha({ ...maxed, centre: 0 })).toBeLessThanOrEqual(0.15);
+    expect(cloudLabVeilAlpha({ ...maxed, centre: 0.85 })).toBeGreaterThan(0.25);
   });
 
-  it('counted grid sweep: no alpha above cap, centre, or outside episodes', () => {
+  it('counted grid sweep: cap + centre always, golden below horizon always present', () => {
     const colors: readonly (readonly [number, number, number])[] = [
       [1, 1, 1],
       [0.97, 0.96, 0.94],
@@ -564,7 +624,18 @@ describe('Cloud Lab traversal veil', () => {
               samples += 1;
               if (!(alpha >= 0 && alpha <= CLOUD_LAB_VEIL_ALPHA_CAP)) violations += 1;
               if (centre === 0 && alpha > 0.15) violations += 1;
-              if (strength <= 0.08 && alpha !== 0) violations += 1;
+              // Permanent layer: a golden core below the horizon, away
+              // from centre, is in front of the terrain at every
+              // strength — no episode gate anywhere in the grid.
+              const isGolden = color[0] === 1 && color[1] === 0.72;
+              if (isGolden && horizonDist < 0 && centre >= 0.85 && alpha <= 0.15) {
+                violations += 1;
+              }
+              // Blue sky never veils hard away from the horizon band.
+              const isBlueSky = color[0] === 0.72 && color[2] === 0.94;
+              if (isBlueSky && Math.abs(horizonDist) >= 0.1 && wisp === 0 && alpha > 0.08) {
+                violations += 1;
+              }
             }
           }
         }
@@ -580,7 +651,7 @@ describe('Cloud Lab traversal veil', () => {
     expect(sky).toContain('createCloudLabVeil(container)');
     expect(sky).toContain('cloudLabTraversalStrength(preset.cloud, eye, flownKm)');
     expect(sky).toContain('veil.draw(canvas,');
-    expect(sky).toContain('traversée ');
+    expect(sky).toContain('nuages devant terrain ');
     // z-index 2: above flight canvas (1), below HUD layers (13+).
     expect(veil).toContain('z-index:2');
     expect(veil).toContain('pointer-events:none');
@@ -588,13 +659,26 @@ describe('Cloud Lab traversal veil', () => {
     // shader literals pinned to the exported caps the numeric model
     // (cloudLabVeilAlpha) is tested against.
     expect(veil).toContain(`0., ${CLOUD_LAB_VEIL_ALPHA_CAP}`);
-    expect(veil).not.toContain('0.85');
+    expect(veil).not.toContain('0., 0.85');
     expect(veil).toContain('keepClear');
-    expect(veil).toContain('float gate = smoothstep(0.08, 0.42, uStrength);');
-    expect(veil).toContain('float satGate = 1. - smoothstep(0.04, 0.18, sat);');
+    // Permanent presence, no episode gate, no saturation gate: the
+    // two mechanisms that kept clouds beyond the horizon are gone.
+    expect(veil).toContain('float presence = mix(0.50, 1., smoothstep(0.20, 0.85, uStrength));');
+    expect(veil).not.toContain('satGate');
+    expect(veil).not.toContain('smoothstep(0.08, 0.42');
+    // Alpha from luminance + warmth, blue sky via blue excess.
+    expect(veil).toContain('float warmth = clamp((color.r - color.b + 0.08) / 0.55, 0., 1.);');
+    expect(veil).toContain('float blueExcess = color.b - max(color.r, color.g);');
+    // Zoomed/shifted foreground sampling across the horizon line.
+    expect(veil).toContain('0.5 + (uv.x - 0.5) * 0.78');
+    expect(veil).toContain('uHorizonY + (uv.y - uHorizonY) * 0.62 + 0.18');
+    expect(veil).toContain('nuages devant terrain');
+    // Vertex shader intact and no duplicated closing brace in GLSL.
+    expect(veil).toContain('gl_Position = vec4(gl_VertexID == 1 ? 3. : -1.');
+    expect(veil).not.toContain('}\n}`;');
     // Horizon band inside the keep-clear, not added after it.
     expect(veil).toContain('clamp((core + band) * keepClear, 0., 0.55)');
-    expect(veil).toContain(`${CLOUD_LAB_VEIL_BAND_CAP} * gate`);
+    expect(veil).toContain(`${CLOUD_LAB_VEIL_BAND_CAP} * presence`);
     // No inverted GLSL smoothstep anywhere in the veil (undefined
     // behaviour for edge0 >= edge1): parse and count every call.
     const smoothsteps = [...veil.matchAll(/smoothstep\((-?[\d.]+),\s*(-?[\d.]+),/g)];
@@ -602,7 +686,7 @@ describe('Cloud Lab traversal veil', () => {
     for (const [, edge0, edge1] of smoothsteps) {
       expect(Number(edge0)).toBeLessThan(Number(edge1));
     }
-    expect(veil).toContain('float below = 1. - smoothstep(-0.20, 0.03, horizonDist);');
+    expect(veil).toContain('float below = 1. - smoothstep(-0.28, 0.06, horizonDist);');
     // Vendored engine untouched: veil samples its canvas as a texture.
     expect(veil).toContain('gl.texImage2D');
     expect(veil).not.toContain("from './cloud-lab-test");

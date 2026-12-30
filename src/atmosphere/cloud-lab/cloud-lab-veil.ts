@@ -1,54 +1,58 @@
 /**
- * Foreground traversal veil for the Cloud Lab live sky.
+ * Permanent foreground cloud layer for the Cloud Lab live sky
+ * (« nuages devant terrain »).
  *
  * Why this exists: the vendored Cloud Lab engine
  * (public/cloud-lab-test/engine/, MIT © 2026 Lovis Odin) renders an
  * opaque sky (alpha:false context, finish pass writes alpha 1; the
  * true per-pixel transmittance exists only in its internal history
  * texture and is discarded). Composited behind the alpha WebGPU
- * flight canvas, that gives a perfect sky but zero depth: aircraft
- * and terrain are always in front of every cloud, the horizon cuts
- * hard against the terrain, and no cloud ever passes in front during
- * a traversal.
+ * flight canvas, that gives a perfect sky but the wrong depth order:
+ * terrain always masks every cloud, so however low the background
+ * formation is framed, the clouds still read as beyond the horizon
+ * line and never cross in front of the hills. Lowering the horizon
+ * cannot fix a compositing order.
  *
- * This veil is the depth approximation that fixes the composition
- * without modifying the vendored engine: a second, small WebGL2
- * canvas *in front of* the flight canvas (z-index 2, below every HUD
- * layer at 13+) that samples the Cloud Lab canvas as a texture and
- * re-presents only its cloud cores with derived alpha:
- * - Alpha from luminance + a hard saturation gate (only bright,
- *   near-neutral pixels are cloud; pale blue and golden sky are
- *   gated to ~nothing, squared falloff from saturation 0.04 to
- *   0.18). Honest limits: this is not transmittance. Dark storm
- *   cores and strongly golden-lit cores veil weakly through the
- *   sampled image and rely on the procedural wisps below; a
- *   near-white horizon sky is indistinguishable from cloud and can
- *   veil during a passage, which reads as horizon haze.
- * - Strength from cloudLabTraversalStrength (formation proximity /
- *   deck altitude + passage episodes), through an episode gate:
- *   below strength 0.08 alpha is exactly 0, so between passages
- *   nothing sits in front of the aircraft and terrain. During a
- *   passage alpha is capped at 0.55 globally and attenuated around
- *   screen centre (floor 0.22, so centre alpha ≤ ~0.15), so the
- *   aircraft stays readable and there is never a whiteout.
- * - Below-horizon attenuation (terrain is nearer than the formation
- *   except mid-traversal) plus a soft haze band on the geometric
- *   horizon line, pitched/rolled with the camera, capped at 0.12,
- *   episode-gated like the rest and inside the centre keep-clear,
- *   so the terrain edge melts into the cloud sky during a passage
- *   instead of cutting against it.
- * - Procedural wisps scrolling with flown distance, tinted by the
- *   sampled cloud colour, sell the actual passing-through motion
- *   even where the background image is smooth.
+ * The fix is therefore a second, small WebGL2 canvas *in front of*
+ * the flight canvas (z-index 2, below every HUD layer at 13+) that
+ * samples the Cloud Lab canvas as a texture and re-presents its
+ * cloud mass in front of aircraft and terrain, permanently — not
+ * only during passage episodes:
+ * - Strength (cloudLabTraversalStrength) has a high per-family floor
+ *   plus proximity/episode bonuses, and the shader presence factor
+ *   itself floors at 0.50, so no gate can switch the layer off
+ *   between episodes. Episodes only thicken it.
+ * - Alpha derives from luminance + warmth (red-minus-blue), with a
+ *   blue-excess penalty that keeps saturated blue sky weak. There is
+ *   deliberately no saturation gate: the previous hard gate rejected
+ *   exactly the golden-lit cumulus cores this sky is built around.
+ *   Honest limits: this is not transmittance. Dark storm cores veil
+ *   weakly through the sampled image and rely on the wisps/band; a
+ *   near-white horizon sky is indistinguishable from cloud and veils
+ *   as horizon haze; pale blue-grey reads as cloud shadow/haze.
+ * - Sampling is zoomed (0.78x / 0.62y around screen centre/horizon)
+ *   and shifted up (+0.18 uv) before the soft 5-tap blur, blended
+ *   70/30 with the unshifted sample: cloud mass that the background
+ *   places above the horizon is pulled down across the horizon line
+ *   and over the low terrain, instead of stopping at the skyline.
+ * - The envelope is strongest at and below the horizon (the terrain
+ *   zone) and weaker high in the sky, with a horizon haze band
+ *   capped at 0.18 inside the centre keep-clear.
+ * - Anti-whiteout: global alpha cap 0.55, centre keep-clear floor
+ *   0.18 (centre alpha <= ~0.13 even maxed), so the aircraft stays
+ *   readable while wings and frame edges are genuinely veiled.
+ * - Procedural wisps scrolling with flown distance, gated by the
+ *   same cloudiness so clear blue sky stays clear, sell the
+ *   passing-through motion where the background image is smooth.
  *
  * Cost: one canvas-to-texture upload of the (already pixel-budgeted)
- * cloud canvas plus a fullscreen pass at 0.62× its resolution per
+ * cloud canvas plus a fullscreen pass at 0.62x its resolution per
  * presented frame. If WebGL2 is unavailable or the veil context is
  * lost, it disables itself and the background sky keeps working.
  */
 
 export interface CloudLabVeilFrame {
-  /** Traversal strength 0..~0.92 (cloudLabTraversalStrength, smoothed). */
+  /** Foreground strength: high per-family floor + bonuses, 0..0.92 (smoothed). */
   readonly strength: number;
   /** Horizon height in UV y, 0 = bottom (cloudLabHorizonUvY). */
   readonly horizonUvY: number;
@@ -69,9 +73,39 @@ export interface CloudLabVeil {
 /** Global veil alpha ceiling (shader clamp; tests pin the literal). */
 export const CLOUD_LAB_VEIL_ALPHA_CAP = 0.55;
 /** Horizon haze band alpha ceiling, before the centre keep-clear. */
-export const CLOUD_LAB_VEIL_BAND_CAP = 0.12;
-/** Keep-clear floor at screen centre: centre alpha ≤ (0.55+0.12)·0.22. */
-export const CLOUD_LAB_VEIL_CENTRE_FLOOR = 0.22;
+export const CLOUD_LAB_VEIL_BAND_CAP = 0.18;
+/** Keep-clear floor at screen centre: centre alpha ≤ (0.55+0.18)·0.18 ≈ 0.13. */
+export const CLOUD_LAB_VEIL_CENTRE_FLOOR = 0.18;
+/** Shader presence floor: the foreground layer never gates to zero. */
+export const CLOUD_LAB_VEIL_PRESENCE_FLOOR = 0.5;
+/** Foreground sampling zoom around screen centre (x) — magnifies the mass. */
+export const CLOUD_LAB_VEIL_SAMPLE_SCALE_X = 0.78;
+/** Foreground sampling zoom around the horizon (y) — stretches mass downward. */
+export const CLOUD_LAB_VEIL_SAMPLE_SCALE_Y = 0.62;
+/** Upward sample shift (uv): above-horizon cloud is pulled over low terrain. */
+export const CLOUD_LAB_VEIL_SAMPLE_SHIFT_Y = 0.18;
+
+/**
+ * CPU mirror of the shader's foreground sample coordinates: where a
+ * fragment at `uv` reads the background cloud image from. Below the
+ * horizon the sample sits far above the fragment (at/above the
+ * horizon line for the upper terrain band), which is what drags the
+ * cloud mass across the skyline and in front of the hills.
+ */
+export function cloudLabForegroundSampleUv(
+  uv: readonly [number, number],
+  horizonUvY: number,
+): readonly [number, number] {
+  const clampUv = (value: number): number => Math.min(0.98, Math.max(0.02, value));
+  return [
+    clampUv(0.5 + (uv[0] - 0.5) * CLOUD_LAB_VEIL_SAMPLE_SCALE_X),
+    clampUv(
+      horizonUvY +
+        (uv[1] - horizonUvY) * CLOUD_LAB_VEIL_SAMPLE_SCALE_Y +
+        CLOUD_LAB_VEIL_SAMPLE_SHIFT_Y,
+    ),
+  ];
+}
 
 const VERTEX = `#version 300 es
 void main() {
@@ -105,62 +139,84 @@ float noise(vec2 p) {
 void main() {
   vec2 uv = gl_FragCoord.xy / uResolution;
   float aspect = uResolution.x / uResolution.y;
-  // Soft 5-tap sample: the veil is vapour, never a sharp copy.
-  vec2 tap = 1.6 / uResolution;
-  vec3 color = texture(uCloud, uv).rgb * 0.36
-    + texture(uCloud, uv + vec2(tap.x, 0.)).rgb * 0.16
-    + texture(uCloud, uv - vec2(tap.x, 0.)).rgb * 0.16
-    + texture(uCloud, uv + vec2(0., tap.y)).rgb * 0.16
-    + texture(uCloud, uv - vec2(0., tap.y)).rgb * 0.16;
-
-  // Cloud cores are bright and near-neutral; pale blue sky and
-  // golden sky/horizon are saturated and must contribute ~nothing,
-  // hence the hard, squared saturation gate (0.04 -> 0.18). This
-  // stands in for the transmittance the opaque engine discards.
-  float lum = dot(color, vec3(0.2126, 0.7152, 0.0722));
-  float sat = max(color.r, max(color.g, color.b)) - min(color.r, min(color.g, color.b));
-  float satGate = 1. - smoothstep(0.04, 0.18, sat);
-  float cloudiness = smoothstep(0.66, 0.95, lum) * satGate * satGate;
-
   // Signed distance to the pitched/rolled horizon line (uv units).
   float horizonDist = uv.y - (uHorizonY + (uv.x - 0.5) * uRollTan * aspect);
-  // GLSL smoothstep is undefined for edge0 >= edge1: the falling
-  // edge is written 1 - smoothstep(low, high, x), never inverted.
-  float below = 1. - smoothstep(-0.20, 0.03, horizonDist);
-  // Terrain is nearer than the formation: below the horizon the veil
-  // only closes over it mid-traversal.
-  float depthFactor = mix(1., mix(0.20, 0.78, uStrength), below);
+  // Foreground sampling: zoomed around centre/horizon and shifted up,
+  // so cloud mass the background keeps above the skyline is pulled
+  // down across the horizon and over the low terrain. Blended with
+  // the unshifted sample so the layer stays registered to the sky.
+  vec2 sampleUv = clamp(
+    vec2(
+      0.5 + (uv.x - 0.5) * 0.78,
+      uHorizonY + (uv.y - uHorizonY) * 0.62 + 0.18
+    ),
+    vec2(0.02),
+    vec2(0.98)
+  );
+  // Soft 5-tap sample: the veil is vapour, never a sharp copy.
+  vec2 tap = 1.6 / uResolution;
+  vec3 shifted = texture(uCloud, sampleUv).rgb * 0.36
+    + texture(uCloud, sampleUv + vec2(tap.x, 0.)).rgb * 0.16
+    + texture(uCloud, sampleUv - vec2(tap.x, 0.)).rgb * 0.16
+    + texture(uCloud, sampleUv + vec2(0., tap.y)).rgb * 0.16
+    + texture(uCloud, sampleUv - vec2(0., tap.y)).rgb * 0.16;
+  vec3 color = shifted * 0.70 + texture(uCloud, uv).rgb * 0.30;
 
-  // Wisps streaming past with flown distance.
+  // Alpha from luminance + warmth, NOT saturation: golden-lit cores
+  // are saturated by construction and must veil in front of the
+  // terrain. Saturated blue sky is suppressed by its blue excess
+  // (blue above both red and green), which cloud cores do not have.
+  float lum = dot(color, vec3(0.2126, 0.7152, 0.0722));
+  float warmth = clamp((color.r - color.b + 0.08) / 0.55, 0., 1.);
+  float blueExcess = color.b - max(color.r, color.g);
+  float notBlueSky = 1. - 0.90 * smoothstep(0.015, 0.13, blueExcess);
+  float cloudiness = clamp(
+    smoothstep(0.36, 0.90, lum) * notBlueSky * (0.72 + 0.38 * warmth),
+    0.,
+    1.
+  );
+
+  // Envelope: strongest at and below the horizon (terrain zone),
+  // weaker high in the sky. GLSL smoothstep is undefined for
+  // edge0 >= edge1: falling edges are 1 - smoothstep(low, high, x).
+  float below = 1. - smoothstep(-0.28, 0.06, horizonDist);
+  float envelope = clamp(
+    0.62 + 0.38 * below + 0.30 * exp(-pow(horizonDist / 0.16, 2.)),
+    0.62,
+    1.18
+  );
+
+  // Wisps streaming past with flown distance, gated by cloudiness so
+  // clear blue sky does not sprout foreground vapour.
   vec2 wispUv = vec2(uv.x * aspect * 2.6, uv.y * 4.2);
   float n1 = noise(wispUv + vec2(uFlow * 0.55, uFlow * 1.35));
   float n2 = noise(wispUv * 2.3 - vec2(uFlow * 0.8, uFlow * 1.9));
   float wisp = smoothstep(0.52, 0.86, n1) * (0.45 + 0.55 * smoothstep(0.45, 0.80, n2));
 
-  // Episode gate: outside a passage (strength <= 0.08, which covers
-  // the whole ambient proximity term) alpha is exactly 0 — no ghost
-  // of the sky in front of aircraft/terrain between episodes.
-  float gate = smoothstep(0.08, 0.42, uStrength);
-  float alphaCloud = cloudiness * gate * 0.58 * depthFactor;
-  float alphaWisp = wisp * gate * 0.28 * depthFactor;
+  // Permanent presence: floor 0.50, rising to 1 with strength. There
+  // is no episode gate — episodes thicken a layer that is always in
+  // front of the terrain, they do not switch it on.
+  float presence = mix(0.50, 1., smoothstep(0.20, 0.85, uStrength));
+  float alphaCloud = cloudiness * presence * 0.62 * envelope;
+  float alphaWisp = wisp * presence * 0.26 * envelope * (0.25 + 0.75 * cloudiness);
   float core = min(alphaCloud + alphaWisp, 0.55);
 
   // Keep the aircraft (screen centre in chase/cockpit framing)
   // readable: the veil thins there but still crosses wings and edges.
   float centre = length((uv - vec2(0.5, 0.47)) / vec2(0.30, 0.24));
-  float keepClear = mix(0.22, 1., smoothstep(0.55, 1.15, centre));
+  float keepClear = mix(0.18, 1., smoothstep(0.55, 1.15, centre));
 
-  // Horizon haze band: melts the terrain/sky cut while traversing.
-  // Capped at 0.12, episode-gated, and inside keepClear below, so it
-  // can never wash over the aircraft at screen centre.
+  // Horizon haze band: melts the terrain/sky cut permanently.
+  // Capped at 0.18 and inside keepClear below, so it can never wash
+  // over the aircraft at screen centre.
   float band = min(
-    exp(-pow(horizonDist / 0.05, 2.)) * 0.12 * gate * (0.35 + 0.65 * cloudiness),
-    0.12
+    exp(-pow(horizonDist / 0.07, 2.)) * 0.18 * presence * (0.25 + 0.75 * cloudiness),
+    0.18
   );
 
   float alpha = clamp((core + band) * keepClear, 0., 0.55);
-  vec3 veilColor = mix(color, vec3(1., 0.97, 0.92), wisp * 0.35 * uStrength);
-  veilColor = mix(veilColor, vec3(1.), 0.08 * uStrength);
+  vec3 veilColor = mix(color, vec3(1., 0.97, 0.92), wisp * 0.35 * presence);
+  veilColor = mix(veilColor, vec3(1.), 0.08 * presence);
   // Premultiplied output for the alpha canvas compositor.
   frag = vec4(veilColor * alpha, alpha);
 }`;
@@ -171,7 +227,7 @@ const VEIL_SCALE = 0.62;
 export interface CloudLabVeilAlphaInput {
   /** Sampled Cloud Lab colour, rgb 0..1 (after the shader's 5-tap blur). */
   readonly color: readonly [number, number, number];
-  /** Traversal strength, as handed to the shader (uStrength). */
+  /** Foreground strength, as handed to the shader (uStrength). */
   readonly strength: number;
   /** Signed distance to the horizon line, uv units (shader horizonDist). */
   readonly horizonDist: number;
@@ -190,31 +246,36 @@ const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
 
 /**
  * CPU mirror of the fragment shader's alpha computation, coefficient
- * for coefficient, so the veil's guarantees (zero alpha outside an
- * episode, hard saturation gate, band ≤0.12 inside the keep-clear,
- * global cap 0.55, protected centre) are unit-testable numerically
- * instead of by reading shader text. The wiring test pins the shader
- * literals to the exported caps above; keep both in sync.
+ * for coefficient, so the foreground layer's guarantees (permanent
+ * presence with no episode gate, golden cores veiling below the
+ * horizon, blue sky weak, horizon/low envelope, band ≤0.18 inside
+ * the keep-clear, global cap 0.55, protected centre) are unit-testable
+ * numerically instead of by reading shader text. The wiring test pins
+ * the shader literals to the exported caps above; keep both in sync.
  */
 export function cloudLabVeilAlpha(input: CloudLabVeilAlphaInput): number {
   const [r, g, b] = input.color;
   const strength = clamp01(input.strength);
   const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  const sat = Math.max(r, g, b) - Math.min(r, g, b);
-  const satGate = 1 - smoothstep01(0.04, 0.18, sat);
-  const cloudiness = smoothstep01(0.66, 0.95, lum) * satGate * satGate;
-  const below = 1 - smoothstep01(-0.2, 0.03, input.horizonDist);
-  const depthFactor = mix(1, mix(0.2, 0.78, strength), below);
-  const gate = smoothstep01(0.08, 0.42, strength);
-  const alphaCloud = cloudiness * gate * 0.58 * depthFactor;
-  const alphaWisp = clamp01(input.wisp) * gate * 0.28 * depthFactor;
+  const warmth = clamp01((r - b + 0.08) / 0.55);
+  const blueExcess = b - Math.max(r, g);
+  const notBlueSky = 1 - 0.9 * smoothstep01(0.015, 0.13, blueExcess);
+  const cloudiness = clamp01(smoothstep01(0.36, 0.9, lum) * notBlueSky * (0.72 + 0.38 * warmth));
+  const below = 1 - smoothstep01(-0.28, 0.06, input.horizonDist);
+  const envelope = Math.min(
+    1.18,
+    Math.max(0.62, 0.62 + 0.38 * below + 0.3 * Math.exp(-((input.horizonDist / 0.16) ** 2))),
+  );
+  const presence = mix(CLOUD_LAB_VEIL_PRESENCE_FLOOR, 1, smoothstep01(0.2, 0.85, strength));
+  const alphaCloud = cloudiness * presence * 0.62 * envelope;
+  const alphaWisp = clamp01(input.wisp) * presence * 0.26 * envelope * (0.25 + 0.75 * cloudiness);
   const core = Math.min(alphaCloud + alphaWisp, CLOUD_LAB_VEIL_ALPHA_CAP);
   const keepClear = mix(CLOUD_LAB_VEIL_CENTRE_FLOOR, 1, smoothstep01(0.55, 1.15, input.centre));
   const band = Math.min(
-    Math.exp(-((input.horizonDist / 0.05) ** 2)) *
+    Math.exp(-((input.horizonDist / 0.07) ** 2)) *
       CLOUD_LAB_VEIL_BAND_CAP *
-      gate *
-      (0.35 + 0.65 * cloudiness),
+      presence *
+      (0.25 + 0.75 * cloudiness),
     CLOUD_LAB_VEIL_BAND_CAP,
   );
   return Math.min(CLOUD_LAB_VEIL_ALPHA_CAP, Math.max(0, (core + band) * keepClear));
@@ -222,7 +283,7 @@ export function cloudLabVeilAlpha(input: CloudLabVeilAlphaInput): number {
 
 export function createCloudLabVeil(container: HTMLElement): CloudLabVeil {
   const canvas = document.createElement('canvas');
-  canvas.setAttribute('aria-label', 'Voile de traversée de nuages Cloud Lab');
+  canvas.setAttribute('aria-label', 'Nuages Cloud Lab devant le terrain');
   // Above the flight canvas (z-index 1), below every HUD layer (13+).
   canvas.style.cssText =
     'position:absolute;inset:0;width:100%;height:100%;display:none;z-index:2;pointer-events:none;';

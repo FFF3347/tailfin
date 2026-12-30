@@ -27,31 +27,34 @@ import { createCloudLabVeil } from './cloud-lab-veil';
 /**
  * Cloud Lab as the live flight sky (lot « + Cloud Lab vol réel »).
  *
- * Compositing: the vendored WebGL2 engine renders an opaque sky+cloud
- * image behind the alpha WebGPU flight canvas (sky dome + lightweight
- * clouds hidden while active), so terrain/aircraft composite over it.
- * Depth is approximated by the foreground traversal veil
- * (cloud-lab-veil.ts, z-index 2 under the HUD): cloud cores of that
- * same image re-presented in front with alpha derived from
- * luminance/desaturation — the engine discards its internal
- * transmittance — scaled by formation proximity / deck altitude and
- * passage episodes (cloudLabTraversalStrength), attenuated below the
- * horizon with a haze band on the horizon line, capped at 0.55 and
- * thinned at screen centre so the aircraft stays readable, and
- * exactly off between passages (episode gate in the veil shader).
- * Honest limits: dark storm cores and golden-lit cores veil weakly
- * through the sampled image (procedural wisps carry them); photo
- * capture reads only the WebGPU
- * canvas (transparent sky); the desktop volumetric post pipeline
- * (opaque output) is bypassed while Cloud Lab is active.
+ * Compositing: the vendored WebGL2 engine renders an opaque
+ * sky+cloud image behind the alpha WebGPU flight canvas (sky dome +
+ * lightweight clouds hidden while active), so terrain/aircraft
+ * composite over it — which also means terrain masks every cloud and
+ * the formation always reads as beyond the horizon, however low it
+ * is framed. Depth order is fixed by the permanent foreground cloud
+ * layer (cloud-lab-veil.ts, z-index 2 under the HUD, « nuages devant
+ * terrain »): the same image's cloud mass, sampled zoomed/shifted so
+ * it crosses the horizon line, re-presented in front of aircraft and
+ * terrain at all times with alpha from luminance+warmth (no
+ * saturation gate — golden cores must veil; blue sky stays weak via
+ * blue excess), a high per-family strength floor plus
+ * proximity/episode bonuses (cloudLabTraversalStrength), an envelope
+ * strongest at/below the horizon, capped at 0.55 and thinned at
+ * screen centre so the aircraft stays readable while wings are
+ * veiled. Honest limits: dark storm cores veil weakly through the
+ * sampled image (wisps/band carry them); photo capture reads only
+ * the WebGPU canvas (transparent sky); the desktop volumetric post
+ * pipeline (opaque output) is bypassed while Cloud Lab is active.
  *
  * Camera sync: yaw/roll from the real camera basis, FOV is the
  * camera's vertical FOV, altitude remapped per family above the
  * dense cloud base (cloudLabEyeAltitudeKm) and render pitch dropped
  * a few degrees per family (cloudLabRenderPitchRad) so the
  * formation sits low against the terrain horizon, base below the
- * visual horizon and cloud between hills — not only during veil
- * episodes. Blankets integrate
+ * visual horizon and cloud between hills in the background image;
+ * the foreground layer above is what puts cloud in front of the
+ * hills themselves. Blankets integrate
  * movement 1:1 km with the mirrored-repeat wrap (cloudLabWrapSpanKm);
  * finite families anchor the eye ahead of the focus with reflected
  * drift/breathing (cloudLabAheadEye), since integrating through one
@@ -117,7 +120,7 @@ export interface CloudLabSkyOptions {
   readonly onActiveChange: (active: boolean) => void;
 }
 
-const BADGE_LABEL = '+ Cloud Lab vol réel · horizon bas';
+const BADGE_LABEL = '+ Cloud Lab vol réel · nuages devant terrain';
 
 export function createCloudLabSky(options: CloudLabSkyOptions): CloudLabSky {
   const { container, flightCanvas, baseUrl, onActiveChange } = options;
@@ -142,9 +145,10 @@ export function createCloudLabSky(options: CloudLabSkyOptions): CloudLabSky {
   flightCanvas.style.position = 'relative';
   flightCanvas.style.zIndex = '1';
 
-  // Foreground traversal veil (z-index 2, under the HUD): cloud cores
-  // pass in front of aircraft/terrain during passages. Self-disables
-  // if its WebGL2 context is unavailable or lost.
+  // Permanent foreground cloud layer (z-index 2, under the HUD):
+  // cloud mass sits in front of aircraft/terrain at all times, not
+  // only during passages. Self-disables if its WebGL2 context is
+  // unavailable or lost.
   const veil = createCloudLabVeil(container);
 
   const { overlay, diag, toggleButton, presetButton } = createCloudLabOverlay(
@@ -249,8 +253,8 @@ export function createCloudLabSky(options: CloudLabSkyOptions): CloudLabSky {
           : '') +
         ` · horizon bas −${CLOUD_LAB_FRAME[preset.cloud].pitchDropDeg}°` +
         (veil.available
-          ? ' · traversée ' + Math.round(veilStrength * 100) + ' %'
-          : ' · voile absent');
+          ? ' · nuages devant terrain ' + Math.round(veilStrength * 100) + ' %'
+          : ' · nuages devant terrain absents');
     } else if (mode === 'loading') {
       toggleButton.textContent = 'Nuages : Cloud Lab…';
       diag.textContent = 'DIAG Cloud Lab · chargement moteur + cells.dat (≈ 3,5 Mo)…';
@@ -489,8 +493,8 @@ export function createCloudLabSky(options: CloudLabSkyOptions): CloudLabSky {
     // Horizon-bas render pitch (veil keeps the real view pitch).
     const renderPitch = cloudLabRenderPitchRad(preset.cloud, view.pitch);
 
-    // Traversal veil strength: proximity/episode target, smoothed so
-    // entering and leaving a passage takes ~1 s, never a pop.
+    // Foreground strength: per-family floor + proximity/episode
+    // bonuses, smoothed so thickening/thinning takes ~1 s, never a pop.
     const veilTarget = cloudLabTraversalStrength(preset.cloud, eye, flownKm);
     const veilDt =
       veilStrengthAt === null ? 0.016 : Math.min(0.1, Math.max(0, (now - veilStrengthAt) / 1000));

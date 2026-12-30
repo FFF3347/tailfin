@@ -622,44 +622,61 @@ export function smoothstep(edge0: number, edge1: number, value: number): number 
 }
 
 /**
- * Per-family ceiling for the foreground traversal veil (see
- * cloud-lab-veil.ts): wispy or canopy families never veil as hard as a
- * cumulus tower the eye is passing through.
+ * Per-family floor for the permanent foreground cloud layer (see
+ * cloud-lab-veil.ts, « nuages devant terrain »): even far from the
+ * formation and outside any passage episode, the layer stays in
+ * front of the terrain at this strength. Dense tower/deck families
+ * sit high; wispy cirrus and the mammatus canopy lower, because
+ * their sampled mass is thinner — but never near zero: a floor near
+ * zero was exactly the old failure (clouds always beyond the
+ * horizon, terrain masking everything between episodes).
  */
-const TRAVERSAL_SCALE: Record<CloudLabFamily, number> = {
-  cumulus: 1,
-  cumulonimbus: 1,
-  cirrus: 0.45,
-  lenticular: 0.6,
-  mammatus: 0.7,
-  stratocumulus: 0.9,
-  supercell: 1,
-  sea: 0.9,
+export const CLOUD_LAB_FOREGROUND_FLOOR: Record<CloudLabFamily, number> = {
+  cumulus: 0.58,
+  cumulonimbus: 0.58,
+  cirrus: 0.34,
+  lenticular: 0.42,
+  mammatus: 0.46,
+  stratocumulus: 0.52,
+  supercell: 0.58,
+  sea: 0.54,
+};
+
+/** Per-family ceiling reached at full proximity inside an episode. */
+const FOREGROUND_CEILING: Record<CloudLabFamily, number> = {
+  cumulus: 0.92,
+  cumulonimbus: 0.92,
+  cirrus: 0.62,
+  lenticular: 0.72,
+  mammatus: 0.78,
+  stratocumulus: 0.86,
+  supercell: 0.92,
+  sea: 0.88,
 };
 
 /**
- * Foreground traversal strength, 0..~0.92: how much cloud should pass
- * *in front of* the aircraft and terrain right now. This is a depth
- * approximation, not a measurement — the vendored engine renders an
- * opaque sky behind the flight canvas, so without it the aircraft is
- * always in front of every cloud and no traversal ever reads.
+ * Foreground cloud strength, floor..ceiling per family: how much
+ * cloud sits *in front of* the aircraft and terrain right now. This
+ * is a depth approximation, not a measurement — the vendored engine
+ * renders an opaque sky behind the flight canvas, so without this
+ * layer the terrain masks every cloud and the formation always reads
+ * as beyond the horizon, however low it is framed.
  *
- * Two terms, both continuous so the veil never pops:
- * - Proximity: finite families use eye distance to the formation focus
- *   (against the ahead-anchor breathing range) and eye altitude against
- *   the focus height; blanket decks use eye altitude against the deck
- *   band the remap approaches (both blankets now from above: sea
- *   tops ~1.6-2.3 km, stratocumulus deck ~0.3-1.45 km). On its own this is
- *   only a faint ambient term (≤0.04): the veil shader gates alpha to
- *   exactly 0 below strength 0.08, so between episodes there is no
- *   foreground veil at all — no permanent ghost of the sky in front
- *   of the aircraft and terrain.
+ * Permanent by construction: the per-family floor
+ * (CLOUD_LAB_FOREGROUND_FLOOR) always applies. Two bonuses thicken
+ * it, both continuous so the layer never pops:
+ * - Proximity: finite families use eye distance to the formation
+ *   focus (against the ahead-anchor breathing range) and eye altitude
+ *   against the focus height; blanket decks use eye altitude against
+ *   the deck band the remap approaches (both blankets from above:
+ *   sea tops ~1.6-2.3 km, stratocumulus deck ~0.3-1.45 km).
  * - Passage episodes: a smooth bump every 7 km flown (first peak at
- *   2.5 km, ~2.1 km wide with a 0.5 km plateau), scaled by proximity.
- *   The anchored eye never truly enters the formation (that framing
- *   keeps clouds in view for the whole flight), so episodes stand in
- *   for entering a tower edge or skimming a deck top, then clear
- *   again — no permanent whiteout.
+ *   2.5 km, ~2.1 km wide with a 0.5 km plateau), scaled by proximity,
+ *   standing in for entering a tower edge or skimming a deck top.
+ *   Episodes are a bonus on a permanent layer, never its switch:
+ *   between them the strength returns to the floor, not to zero.
+ * Anti-whiteout lives in the veil shader (alpha cap 0.55, centre
+ * keep-clear), not in switching this layer off.
  */
 export function cloudLabTraversalStrength(
   family: CloudLabFamily,
@@ -697,8 +714,10 @@ export function cloudLabTraversalStrength(
     proximity = clamp((2.35 - eye.y) / 0.8, 0, 1);
   }
 
-  const strength = 0.04 * proximity + episode * (0.35 + 0.55 * proximity);
-  return clamp(strength * TRAVERSAL_SCALE[family], 0, 0.92);
+  const floor = CLOUD_LAB_FOREGROUND_FLOOR[family];
+  const ceiling = FOREGROUND_CEILING[family];
+  const bonus = 0.35 * proximity + 0.65 * episode * (0.55 + 0.45 * proximity);
+  return clamp(floor + (ceiling - floor) * bonus, floor, 0.92);
 }
 
 /**
