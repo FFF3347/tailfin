@@ -540,3 +540,48 @@
     display: none;
   }
 }
+
+/* Optional PayPal support, discreet in the menu footer (home / pause only). */
+.tf-support {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+  text-align: center;
+}
+.tf-support-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border: 1px solid rgba(233, 174, 114, 0.45);
+  border-radius: 999px;
+  color: #deebf3;
+  font-size: 12px;
+  font-weight: 570;
+  white-space: nowrap;
+}
+.tf-support-link svg {
+  color: var(--tf-accent);
+}
+.tf-support-link:hover {
+  border-color: #ffe2bc89;
+  background: #ffcf8c1c;
+  color: var(--tf-glow);
+}
+.tf-support small {
+  font-size: 10px;
+  color: #9eafbb;
+  white-space: nowrap;
+}
+@media (max-width: 740px) {
+  .tf-support {
+    grid-area: 3 / 1 / 4 / 3;
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 4px 8px;
+    text-align: left;
+  }
+}

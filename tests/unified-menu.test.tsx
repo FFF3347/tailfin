@@ -54,6 +54,17 @@ describe('unified menu', () => {
     await show(<LaunchScreen onLaunch={onLaunch} />);
 
     expect(screen.getByText('Avant décollage')).toBeTruthy();
+
+    // Optional PayPal support stays discreet in the menu footer.
+    const support = screen.getByRole('link', { name: 'Soutenir via PayPal' });
+    expect(support.getAttribute('href')).toBe(
+      'https://www.paypal.com/qrcodes/managed/1e6bf19e-b7ea-45c5-89d6-62e0c1f92a93?utm_source=consweb_more',
+    );
+    expect(support.getAttribute('target')).toBe('_blank');
+    expect(support.getAttribute('rel')).toContain('noopener');
+    expect(screen.getByText('Facultatif. Le jeu reste gratuit.')).toBeTruthy();
+    expect(screen.queryByText('PREVIEW · SOUTIEN PAYPAL')).toBeNull();
+
     for (const label of [
       'Départ',
       'Atlas du monde',
