@@ -509,3 +509,97 @@ export class SustainedLowFps {
 export function quantize(value: number, step: number): number {
   return Math.round(value / step) * step;
 }
+
+/** GLSL-style smoothstep, clamped; edge0 may exceed edge1 (falling edge). */
+export function smoothstep(edge0: number, edge1: number, value: number): number {
+  const t = clamp((value - edge0) / (edge1 - edge0), 0, 1);
+  return t * t * (3 - 2 * t);
+}
+
+/**
+ * Per-family ceiling for the foreground traversal veil (see
+ * cloud-lab-veil.ts): wispy or canopy families never veil as hard as a
+ * cumulus tower the eye is passing through.
+ */
+const TRAVERSAL_SCALE: Record<CloudLabFamily, number> = {
+  cumulus: 1,
+  cumulonimbus: 1,
+  cirrus: 0.45,
+  lenticular: 0.6,
+  mammatus: 0.7,
+  stratocumulus: 0.9,
+  supercell: 1,
+  sea: 0.9,
+};
+
+/**
+ * Foreground traversal strength, 0..~0.92: how much cloud should pass
+ * *in front of* the aircraft and terrain right now. This is a depth
+ * approximation, not a measurement — the vendored engine renders an
+ * opaque sky behind the flight canvas, so without it the aircraft is
+ * always in front of every cloud and no traversal ever reads.
+ *
+ * Two terms, both continuous so the veil never pops:
+ * - Proximity: finite families use eye distance to the formation focus
+ *   (against the ahead-anchor breathing range) and eye altitude against
+ *   the focus height; blanket decks use eye altitude against the deck
+ *   band the remap approaches (sea tops ~1.6-2.3 km from above,
+ *   stratocumulus deck ~0.3-1.45 km from below). On its own this is
+ *   only a faint ambient term (≤0.04): the veil shader gates alpha to
+ *   exactly 0 below strength 0.08, so between episodes there is no
+ *   foreground veil at all — no permanent ghost of the sky in front
+ *   of the aircraft and terrain.
+ * - Passage episodes: a smooth bump every 7 km flown (first peak at
+ *   2.5 km, ~2.1 km wide with a 0.5 km plateau), scaled by proximity.
+ *   The anchored eye never truly enters the formation (that framing
+ *   keeps clouds in view for the whole flight), so episodes stand in
+ *   for entering a tower edge or skimming a deck top, then clear
+ *   again — no permanent whiteout.
+ */
+export function cloudLabTraversalStrength(
+  family: CloudLabFamily,
+  eye: CloudLabEye,
+  flownKm: number,
+): number {
+  const frame = CLOUD_LAB_FRAME[family];
+  const flown = Number.isFinite(flownKm) ? Math.max(0, flownKm) : 0;
+  const phase = (((flown - 2.5) % 7) + 7) % 7;
+  // Falling edge written as 1 - smoothstep(...) (same convention the
+  // GLSL veil must use: smoothstep with edge0 >= edge1 is undefined).
+  const episode = 1 - smoothstep(0.25, 1.05, Math.min(phase, 7 - phase));
+
+  let proximity: number;
+  if (frame.aheadDistanceKm) {
+    const [nearKm, farKm] = frame.aheadDistanceKm;
+    const distanceKm = Math.hypot(eye.x - frame.focus[0], eye.z - frame.focus[2]);
+    const closeness = clamp((farKm * 1.25 - distanceKm) / (farKm * 1.25 - nearKm), 0, 1);
+    const altitudeFactor = clamp(
+      1 - Math.abs(eye.y - frame.focus[1]) / (CLOUD_LAB_SPAN_KM[family].y * 0.5),
+      0.25,
+      1,
+    );
+    proximity = closeness * altitudeFactor;
+  } else if (family === 'sea') {
+    // Eye above the deck: proximity rises as the remap lowers it into
+    // the tower tops (eyeY floor 2.0 km, tops up to ~2.3 km).
+    proximity = clamp((2.75 - eye.y) / 0.75, 0, 1);
+  } else {
+    // Stratocumulus plafond: eye under the deck, proximity rises as the
+    // remap lifts it toward the deck base (eyeY ceiling 0.8 km).
+    proximity = clamp((eye.y + 0.15) / 0.95, 0, 1);
+  }
+
+  const strength = 0.04 * proximity + episode * (0.35 + 0.55 * proximity);
+  return clamp(strength * TRAVERSAL_SCALE[family], 0, 0.92);
+}
+
+/**
+ * Screen-space horizon height as a UV y (0 = bottom, 1 = top) for the
+ * veil's horizon feather: looking down (negative pitch) puts the
+ * horizon above centre. Clamped so steep climbs/dives keep the band
+ * near the frame edge instead of far outside it.
+ */
+export function cloudLabHorizonUvY(pitchRad: number, fovDeg: number): number {
+  const halfFov = Math.tan(((fovDeg > 0 ? fovDeg : 46) * Math.PI) / 360);
+  return clamp(0.5 + (0.5 * Math.tan(-pitchRad)) / halfFov, -0.25, 1.25);
+}

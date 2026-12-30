@@ -4,6 +4,8 @@ import {
   adaptPixelBudget,
   cloudLabAheadEye,
   cloudLabEyeAltitudeKm,
+  cloudLabHorizonUvY,
+  cloudLabTraversalStrength,
   cloudLabViewFromCamera,
   cloudLabWrapSpanKm,
   CLOUD_LAB_BUDGET,
@@ -20,6 +22,12 @@ import {
   SustainedLowFps,
   wrapCloudCoord,
 } from '@/atmosphere/cloud-lab/cloud-lab-sync';
+import {
+  cloudLabVeilAlpha,
+  CLOUD_LAB_VEIL_ALPHA_CAP,
+  CLOUD_LAB_VEIL_BAND_CAP,
+  CLOUD_LAB_VEIL_CENTRE_FLOOR,
+} from '@/atmosphere/cloud-lab/cloud-lab-veil';
 
 const DEG = Math.PI / 180;
 // Tailfin world: +X east, +Y up, -Z north.
@@ -181,7 +189,7 @@ describe('Cloud Lab live sky wiring', () => {
   const flight = readFileSync('src/app/create-flight.ts', 'utf8');
 
   it('shows the lot badge, DIAG and manual toggle with mobile wording', () => {
-    expect(sky).toContain('+ Cloud Lab vol réel · nuages densifiés');
+    expect(sky).toContain('+ Cloud Lab vol réel · traversée');
     expect(sky).toContain('DIAG Cloud Lab');
     expect(sky).toContain('repli ciel Tailfin');
     expect(sky).toContain('En mobilité');
@@ -296,5 +304,233 @@ describe('Cloud Lab densified framing', () => {
       expect(preset.density).toBeGreaterThanOrEqual(1.05);
     }
     expect(MANUAL_PRESETS.find((preset) => preset.id === 'passage')?.lift).toBe(0.6);
+  });
+});
+
+describe('Cloud Lab traversal veil', () => {
+  const eyeAt = (family: keyof typeof CLOUD_LAB_FRAME, flownKm: number, altKm = 1.5) =>
+    cloudLabAheadEye(family, 0, flownKm, 0, altKm);
+
+  it('peaks during a passage episode and clears between episodes', () => {
+    // First episode peaks at 2.5 km flown (0.5 km plateau); episodes
+    // are tightened to ~2.1 km wide, so 1.2 km either side of the peak
+    // and at 6 km only the faint ambient proximity term (≤0.04)
+    // remains — under the veil shader's 0.08 episode gate, i.e. alpha
+    // exactly 0 between passages, never a permanent whiteout/ghost.
+    const peak = cloudLabTraversalStrength('cumulus', eyeAt('cumulus', 2.5), 2.5);
+    const trough = cloudLabTraversalStrength('cumulus', eyeAt('cumulus', 6), 6);
+    expect(peak).toBeGreaterThan(0.6);
+    expect(cloudLabTraversalStrength('cumulus', eyeAt('cumulus', 2.3), 2.3)).toBeGreaterThan(0.6);
+    expect(cloudLabTraversalStrength('cumulus', eyeAt('cumulus', 2.7), 2.7)).toBeGreaterThan(0.6);
+    expect(trough).toBeLessThanOrEqual(0.04);
+    expect(cloudLabTraversalStrength('cumulus', eyeAt('cumulus', 1.3), 1.3)).toBeLessThanOrEqual(
+      0.04,
+    );
+    expect(cloudLabTraversalStrength('cumulus', eyeAt('cumulus', 3.7), 3.7)).toBeLessThanOrEqual(
+      0.04,
+    );
+    // Counted duty cycle: over 70 km sampled every 0.05 km, the gate
+    // (strength > 0.08) is open for a minority of the flight only.
+    let samples = 0;
+    let gateOpen = 0;
+    for (let flownKm = 0; flownKm <= 70; flownKm += 0.05) {
+      samples += 1;
+      if (cloudLabTraversalStrength('cumulus', eyeAt('cumulus', flownKm), flownKm) > 0.08) {
+        gateOpen += 1;
+      }
+    }
+    expect(samples).toBe(1401);
+    expect(gateOpen / samples).toBeGreaterThan(0.1);
+    expect(gateOpen / samples).toBeLessThan(0.35);
+    // Episodes repeat every 7 km and strength stays bounded everywhere.
+    for (const family of Object.keys(CLOUD_LAB_FRAME) as (keyof typeof CLOUD_LAB_FRAME)[]) {
+      for (let flownKm = 0; flownKm <= 70; flownKm += 0.25) {
+        const strength = cloudLabTraversalStrength(family, eyeAt(family, flownKm), flownKm);
+        expect(strength).toBeGreaterThanOrEqual(0);
+        expect(strength).toBeLessThanOrEqual(0.92);
+      }
+    }
+    const secondPeak = cloudLabTraversalStrength('cumulus', eyeAt('cumulus', 9.5), 9.5);
+    expect(secondPeak).toBeGreaterThan(0.6);
+  });
+
+  it('grows with formation proximity and deck-altitude proximity', () => {
+    const frame = CLOUD_LAB_FRAME.cumulus;
+    const nearEye = { x: frame.focus[0], y: frame.focus[1], z: frame.focus[2] - 3.4 };
+    const farEye = { x: frame.focus[0], y: frame.focus[1], z: frame.focus[2] - 6.5 };
+    expect(cloudLabTraversalStrength('cumulus', nearEye, 2.5)).toBeGreaterThan(
+      cloudLabTraversalStrength('cumulus', farEye, 2.5),
+    );
+    // Blankets: descending into the sea-deck tops / climbing into the
+    // stratocumulus base both raise the veil at the same episode phase.
+    const seaLow = cloudLabTraversalStrength(
+      'sea',
+      { x: 0, y: cloudLabEyeAltitudeKm('sea', 0), z: 0 },
+      2.5,
+    );
+    const seaHigh = cloudLabTraversalStrength(
+      'sea',
+      { x: 0, y: cloudLabEyeAltitudeKm('sea', 12), z: 0 },
+      2.5,
+    );
+    expect(seaLow).toBeGreaterThan(seaHigh);
+    const deckHigh = cloudLabTraversalStrength(
+      'stratocumulus',
+      { x: 0, y: cloudLabEyeAltitudeKm('stratocumulus', 12), z: 0 },
+      2.5,
+    );
+    const deckLow = cloudLabTraversalStrength(
+      'stratocumulus',
+      { x: 0, y: cloudLabEyeAltitudeKm('stratocumulus', 0), z: 0 },
+      2.5,
+    );
+    expect(deckHigh).toBeGreaterThan(deckLow);
+    // Wispy cirrus never veils as hard as a cumulus passage.
+    expect(cloudLabTraversalStrength('cirrus', eyeAt('cirrus', 2.5), 2.5)).toBeLessThan(0.45);
+  });
+
+  it('places the horizon band above centre when looking down', () => {
+    expect(cloudLabHorizonUvY(0, 46)).toBeCloseTo(0.5);
+    expect(cloudLabHorizonUvY(-10 * DEG, 46)).toBeGreaterThan(0.65);
+    expect(cloudLabHorizonUvY(10 * DEG, 46)).toBeLessThan(0.35);
+    // Steep attitudes clamp near the frame edge.
+    expect(cloudLabHorizonUvY(-80 * DEG, 46)).toBeLessThanOrEqual(1.25);
+    expect(cloudLabHorizonUvY(80 * DEG, 46)).toBeGreaterThanOrEqual(-0.25);
+  });
+
+  it('veil alpha is exactly 0 outside an episode, whatever the pixel', () => {
+    // Worst case for a ghost: white core + max wisp + on the horizon
+    // band, at screen edge and centre. Ambient-only strengths (the
+    // proximity term caps at 0.04) must still produce no alpha.
+    for (const strength of [0, 0.02, 0.04, 0.08]) {
+      for (const centre of [0, 0.8, 2]) {
+        expect(
+          cloudLabVeilAlpha({
+            color: [0.97, 0.96, 0.94],
+            strength,
+            horizonDist: 0,
+            centre,
+            wisp: 1,
+          }),
+        ).toBe(0);
+      }
+    }
+    // And it does close during a passage peak.
+    const peak = cloudLabTraversalStrength('cumulus', eyeAt('cumulus', 2.5), 2.5);
+    expect(
+      cloudLabVeilAlpha({
+        color: [0.97, 0.96, 0.94],
+        strength: peak,
+        horizonDist: 0.3,
+        centre: 2,
+        wisp: 0,
+      }),
+    ).toBeGreaterThan(0.4);
+  });
+
+  it('hard saturation gate: pale blue / golden sky veils ~nothing, white core does', () => {
+    const at = (color: readonly [number, number, number]) =>
+      cloudLabVeilAlpha({ color, strength: 0.9, horizonDist: 0.3, centre: 2, wisp: 0 });
+    // Bright near-neutral cloud core: full veil.
+    expect(at([0.97, 0.96, 0.94])).toBeGreaterThan(0.5);
+    // Pale blue sky, golden horizon, pale gold: saturation kills them
+    // even at maximum strength, where the old soft gate gave ~0.5.
+    expect(at([0.72, 0.82, 0.94])).toBeLessThan(0.02);
+    expect(at([1, 0.72, 0.42])).toBeLessThan(0.02);
+    expect(at([0.96, 0.84, 0.64])).toBeLessThan(0.02);
+    // Pale blue-grey: strongly reduced, not a copy of the sky.
+    expect(at([0.8, 0.86, 0.92])).toBeLessThan(0.08);
+  });
+
+  it('band capped at 0.12 inside keepClear, global cap 0.55, centre protected', () => {
+    // Band alone (black pixel, no wisp, on the horizon, peak strength):
+    // 0.12 cap × 0.35 cloudiness floor at the edge, ×0.22 at centre —
+    // the ratio proves the band is inside the keep-clear.
+    const bandEdge = cloudLabVeilAlpha({
+      color: [0, 0, 0],
+      strength: 0.92,
+      horizonDist: 0,
+      centre: 2,
+      wisp: 0,
+    });
+    const bandCentre = cloudLabVeilAlpha({
+      color: [0, 0, 0],
+      strength: 0.92,
+      horizonDist: 0,
+      centre: 0,
+      wisp: 0,
+    });
+    expect(bandEdge).toBeCloseTo(CLOUD_LAB_VEIL_BAND_CAP * 0.35);
+    expect(bandEdge).toBeLessThanOrEqual(CLOUD_LAB_VEIL_BAND_CAP);
+    expect(bandCentre / bandEdge).toBeCloseTo(CLOUD_LAB_VEIL_CENTRE_FLOOR);
+    // Everything maxed: edge hits the 0.55 global cap, centre stays
+    // ≤ (0.55 + 0.12) × 0.22 ≈ 0.147 so the aircraft stays readable.
+    const maxed = { color: [1, 1, 1] as const, strength: 0.92, horizonDist: 0, wisp: 1 };
+    expect(cloudLabVeilAlpha({ ...maxed, centre: 2 })).toBe(CLOUD_LAB_VEIL_ALPHA_CAP);
+    expect(cloudLabVeilAlpha({ ...maxed, centre: 0 })).toBeLessThanOrEqual(0.15);
+  });
+
+  it('counted grid sweep: no alpha above cap, centre, or outside episodes', () => {
+    const colors: readonly (readonly [number, number, number])[] = [
+      [1, 1, 1],
+      [0.97, 0.96, 0.94],
+      [0.72, 0.82, 0.94],
+      [1, 0.72, 0.42],
+      [0.4, 0.42, 0.45],
+      [0, 0, 0],
+    ];
+    let samples = 0;
+    let violations = 0;
+    for (const color of colors) {
+      for (let strength = 0; strength <= 0.921; strength += 0.04) {
+        for (const horizonDist of [-0.4, -0.1, 0, 0.1, 0.4]) {
+          for (const centre of [0, 0.4, 0.85, 1.5]) {
+            for (const wisp of [0, 0.5, 1]) {
+              const alpha = cloudLabVeilAlpha({ color, strength, horizonDist, centre, wisp });
+              samples += 1;
+              if (!(alpha >= 0 && alpha <= CLOUD_LAB_VEIL_ALPHA_CAP)) violations += 1;
+              if (centre === 0 && alpha > 0.15) violations += 1;
+              if (strength <= 0.08 && alpha !== 0) violations += 1;
+            }
+          }
+        }
+      }
+    }
+    expect(samples).toBe(6 * 24 * 5 * 4 * 3);
+    expect(violations).toBe(0);
+  });
+
+  it('wires the veil in front of the flight canvas, under the HUD, alpha capped', () => {
+    const sky = readFileSync('src/atmosphere/cloud-lab/cloud-lab-sky.ts', 'utf8');
+    const veil = readFileSync('src/atmosphere/cloud-lab/cloud-lab-veil.ts', 'utf8');
+    expect(sky).toContain('createCloudLabVeil(container)');
+    expect(sky).toContain('cloudLabTraversalStrength(preset.cloud, eye, flownKm)');
+    expect(sky).toContain('veil.draw(canvas,');
+    expect(sky).toContain('traversée ');
+    // z-index 2: above flight canvas (1), below HUD layers (13+).
+    expect(veil).toContain('z-index:2');
+    expect(veil).toContain('pointer-events:none');
+    // Alpha ceiling + centre keep-clear protect aircraft readability;
+    // shader literals pinned to the exported caps the numeric model
+    // (cloudLabVeilAlpha) is tested against.
+    expect(veil).toContain(`0., ${CLOUD_LAB_VEIL_ALPHA_CAP}`);
+    expect(veil).not.toContain('0.85');
+    expect(veil).toContain('keepClear');
+    expect(veil).toContain('float gate = smoothstep(0.08, 0.42, uStrength);');
+    expect(veil).toContain('float satGate = 1. - smoothstep(0.04, 0.18, sat);');
+    // Horizon band inside the keep-clear, not added after it.
+    expect(veil).toContain('clamp((core + band) * keepClear, 0., 0.55)');
+    expect(veil).toContain(`${CLOUD_LAB_VEIL_BAND_CAP} * gate`);
+    // No inverted GLSL smoothstep anywhere in the veil (undefined
+    // behaviour for edge0 >= edge1): parse and count every call.
+    const smoothsteps = [...veil.matchAll(/smoothstep\((-?[\d.]+),\s*(-?[\d.]+),/g)];
+    expect(smoothsteps.length).toBeGreaterThanOrEqual(6);
+    for (const [, edge0, edge1] of smoothsteps) {
+      expect(Number(edge0)).toBeLessThan(Number(edge1));
+    }
+    expect(veil).toContain('float below = 1. - smoothstep(-0.20, 0.03, horizonDist);');
+    // Vendored engine untouched: veil samples its canvas as a texture.
+    expect(veil).toContain('gl.texImage2D');
+    expect(veil).not.toContain("from './cloud-lab-test");
   });
 });

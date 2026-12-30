@@ -3,6 +3,8 @@ import {
   adaptPixelBudget,
   cloudLabAheadEye,
   cloudLabEyeAltitudeKm,
+  cloudLabHorizonUvY,
+  cloudLabTraversalStrength,
   cloudLabViewFromCamera,
   cloudLabWrapSpanKm,
   CLOUD_LAB_BUDGET,
@@ -17,49 +19,45 @@ import {
   type CloudLabPreset,
   type Vec3Like,
 } from './cloud-lab-sync';
+import { createCloudLabOverlay } from './cloud-lab-overlay';
+import { createCloudLabVeil } from './cloud-lab-veil';
 
 /**
  * Cloud Lab as the live flight sky (lot « + Cloud Lab vol réel »).
  *
- * Compositing: the vendored WebGL2 engine renders an opaque sky+cloud image
- * on its own canvas placed *behind* the WebGPU flight canvas. The flight
- * renderer runs with alpha enabled and a transparent clear, and the
- * atmosphere hides its sky dome + lightweight clouds while Cloud Lab is
- * active, so terrain and aircraft composite over the cloud sky with zero
- * texture copies. Honest limits of this layering:
- * - No depth interaction: terrain/aircraft are always in front of the
- *   clouds. Inside a dense cloud the image whitens, but the terrain stays
- *   drawn over the haze instead of being occluded by it.
- * - Photo capture reads only the WebGPU canvas, so captures taken while
- *   Cloud Lab is active have a transparent sky.
- * - On desktop the volumetric post pipeline (opaque output) is bypassed
- *   while Cloud Lab is active; the direct scene render is used instead.
+ * Compositing: the vendored WebGL2 engine renders an opaque sky+cloud
+ * image behind the alpha WebGPU flight canvas (sky dome + lightweight
+ * clouds hidden while active), so terrain/aircraft composite over it.
+ * Depth is approximated by the foreground traversal veil
+ * (cloud-lab-veil.ts, z-index 2 under the HUD): cloud cores of that
+ * same image re-presented in front with alpha derived from
+ * luminance/desaturation — the engine discards its internal
+ * transmittance — scaled by formation proximity / deck altitude and
+ * passage episodes (cloudLabTraversalStrength), attenuated below the
+ * horizon with a haze band on the horizon line, capped at 0.55 and
+ * thinned at screen centre so the aircraft stays readable, and
+ * exactly off between passages (episode gate in the veil shader).
+ * Honest limits: dark storm cores and golden-lit cores veil weakly
+ * through the sampled image (procedural wisps carry them); photo
+ * capture reads only the WebGPU
+ * canvas (transparent sky); the desktop volumetric post pipeline
+ * (opaque output) is bypassed while Cloud Lab is active.
  *
- * Camera sync: yaw/pitch/roll come from the real flight camera basis and
- * FOV is the camera's vertical FOV. Altitude is remapped per family into
- * the band where the formation actually is (above the sea deck, under
- * the stratocumulus plafond and mammatus canopy, at cumulus focus
- * height — see cloudLabEyeAltitudeKm). Blanket decks integrate camera
- * movement 1:1 in kilometres with the mirrored-repeat wrap at twice
- * their span, so the eye never leaves the shader's 140 km box (see
- * cloudLabWrapSpanKm for the small pop this can cause). Finite
- * formations anchor the eye ahead of the focus along the heading with
- * reflected lateral drift / distance breathing (cloudLabAheadEye):
- * integrating 1:1 through a single finite cluster left the sky ahead
- * empty for roughly half of a straight flight once the eye exited the
- * span, which is the "quasi aucun nuage" this lot fixes.
- * Sun bearing/elevation are the game's exact sun; weather + coverage pick
- * the cloud family, lighting palette and density (manual preset override
- * in the overlay).
+ * Camera sync: yaw/pitch/roll from the real camera basis, FOV is the
+ * camera's vertical FOV, altitude remapped per family into the band
+ * where the formation is (cloudLabEyeAltitudeKm). Blankets integrate
+ * movement 1:1 km with the mirrored-repeat wrap (cloudLabWrapSpanKm);
+ * finite families anchor the eye ahead of the focus with reflected
+ * drift/breathing (cloudLabAheadEye), since integrating through one
+ * cluster left the sky ahead empty for half of a straight flight.
+ * Sun bearing/elevation are the game's exact sun; weather + coverage
+ * pick family, palette and density (manual preset in the overlay).
  *
- * Fallback: no WebGL2, context loss, engine error, an opaque WebGPU
- * canvas configuration, or sustained low FPS at the minimum pixel
- * budget all restore the game's own sky automatically. After a context
- * loss the retry builds the engine on a brand-new canvas element: a
- * lost canvas keeps returning its lost context, so reusing it would
- * fail shader compilation forever, while waiting for
- * webglcontextrestored may never fire. The overlay toggle switches
- * manually for A/B comparison.
+ * Fallback: no WebGL2, context loss, engine error, opaque WebGPU
+ * canvas, or sustained low FPS at minimum budget restore the game's
+ * sky. After a context loss the retry uses a brand-new canvas (a lost
+ * canvas keeps returning its lost context). The veil self-disables on
+ * its own context loss without killing the background sky.
  */
 
 interface CloudLabEngine {
@@ -113,7 +111,7 @@ export interface CloudLabSkyOptions {
   readonly onActiveChange: (active: boolean) => void;
 }
 
-const BADGE_LABEL = '+ Cloud Lab vol réel · nuages densifiés';
+const BADGE_LABEL = '+ Cloud Lab vol réel · traversée';
 
 export function createCloudLabSky(options: CloudLabSkyOptions): CloudLabSky {
   const { container, flightCanvas, baseUrl, onActiveChange } = options;
@@ -138,38 +136,16 @@ export function createCloudLabSky(options: CloudLabSkyOptions): CloudLabSky {
   flightCanvas.style.position = 'relative';
   flightCanvas.style.zIndex = '1';
 
-  // Overlay: badge + DIAG + controls, left column under the existing DIAG
-  // FPS pill, clear of the bottom-centre HUD and top-right quick actions.
-  const overlay = document.createElement('div');
-  overlay.style.cssText =
-    'position:absolute;left:max(12px,env(safe-area-inset-left));' +
-    'top:calc(max(12px,env(safe-area-inset-top)) + 44px);z-index:17;' +
-    'display:flex;flex-direction:column;gap:6px;align-items:flex-start;' +
-    'font:600 11px/1.35 ui-monospace,monospace;color:#f6fafc;pointer-events:none;' +
-    (options.cleanCapture ? 'display:none;' : '');
-  const badge = document.createElement('div');
-  badge.textContent = BADGE_LABEL;
-  badge.style.cssText =
-    'padding:5px 10px;border-radius:999px;background:#f97316;color:#111;' +
-    'font:800 11px/1.2 system-ui,sans-serif;box-shadow:0 4px 18px #0008;';
-  const diag = document.createElement('div');
-  diag.style.cssText =
-    'padding:6px 9px;border-radius:8px;background:rgba(5,14,24,.68);' +
-    'border:1px solid rgba(210,227,239,.18);white-space:pre-line;max-width:min(78vw,340px);';
-  const buttons = document.createElement('div');
-  buttons.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;pointer-events:auto;';
-  const buttonCss =
-    'min-height:36px;padding:7px 12px;border-radius:999px;border:1px solid rgba(210,227,239,.25);' +
-    'background:rgba(8,17,28,.78);color:#f6fafc;font:650 11px system-ui,sans-serif;cursor:pointer;';
-  const toggleButton = document.createElement('button');
-  toggleButton.type = 'button';
-  toggleButton.style.cssText = buttonCss;
-  const presetButton = document.createElement('button');
-  presetButton.type = 'button';
-  presetButton.style.cssText = buttonCss;
-  buttons.append(toggleButton, presetButton);
-  overlay.append(badge, diag, buttons);
-  container.appendChild(overlay);
+  // Foreground traversal veil (z-index 2, under the HUD): cloud cores
+  // pass in front of aircraft/terrain during passages. Self-disables
+  // if its WebGL2 context is unavailable or lost.
+  const veil = createCloudLabVeil(container);
+
+  const { overlay, diag, toggleButton, presetButton } = createCloudLabOverlay(
+    container,
+    BADGE_LABEL,
+    options.cleanCapture,
+  );
 
   let mode: CloudLabMode = 'off';
   let fallbackReason = '';
@@ -196,6 +172,9 @@ export function createCloudLabSky(options: CloudLabSkyOptions): CloudLabSky {
   let prevCameraPos: Vec3Like | null = null;
   // Last presented eye altitude / density, for the DIAG line.
   let presentedEyeYKm = Number.NaN;
+  // Smoothed traversal-veil strength + its DIAG readout.
+  let veilStrength = 0;
+  let veilStrengthAt: number | null = null;
 
   // Adaptive quality, same policy as the isolated test page.
   let pixelBudget: number = CLOUD_LAB_BUDGET.start;
@@ -228,6 +207,7 @@ export function createCloudLabSky(options: CloudLabSkyOptions): CloudLabSky {
     if (presented === next) return;
     presented = next;
     canvas.style.display = next ? 'block' : 'none';
+    veil.setVisible(next);
     onActiveChange(next);
   }
 
@@ -256,7 +236,10 @@ export function createCloudLabSky(options: CloudLabSkyOptions): CloudLabSky {
         preset.density.toFixed(2).replace('.', ',') +
         (Number.isFinite(presentedEyeYKm)
           ? ' · œil ' + presentedEyeYKm.toFixed(1).replace('.', ',') + ' km'
-          : '');
+          : '') +
+        (veil.available
+          ? ' · traversée ' + Math.round(veilStrength * 100) + ' %'
+          : ' · voile absent');
     } else if (mode === 'loading') {
       toggleButton.textContent = 'Nuages : Cloud Lab…';
       diag.textContent = 'DIAG Cloud Lab · chargement moteur + cells.dat (≈ 3,5 Mo)…';
@@ -491,6 +474,15 @@ export function createCloudLabSky(options: CloudLabSkyOptions): CloudLabSky {
       : cloudLabAheadEye(preset.cloud, view.yaw, flownKm, lateralKm, flightAltitudeKm);
     presentedEyeYKm = eye.y;
 
+    // Traversal veil strength: proximity/episode target, smoothed so
+    // entering and leaving a passage takes ~1 s, never a pop.
+    const veilTarget = cloudLabTraversalStrength(preset.cloud, eye, flownKm);
+    const veilDt =
+      veilStrengthAt === null ? 0.016 : Math.min(0.1, Math.max(0, (now - veilStrengthAt) / 1000));
+    veilStrengthAt = now;
+    veilStrength += (veilTarget - veilStrength) * (1 - Math.exp(-veilDt * 1.6));
+    if (Math.abs(veilTarget - veilStrength) < 0.002) veilStrength = veilTarget;
+
     // Paused with a static camera: keep the last presented cloud frame.
     const signature = [
       eye.x.toFixed(3),
@@ -506,7 +498,8 @@ export function createCloudLabSky(options: CloudLabSkyOptions): CloudLabSky {
       latest.sunElevationDeg.toFixed(0),
       latest.sunAzimuthDeg.toFixed(0),
     ].join('|');
-    if (latest.paused && signature === lastDrawSignature && presented) return;
+    const cloudStatic = latest.paused && signature === lastDrawSignature && presented;
+    if (cloudStatic && Math.abs(veilTarget - veilStrength) < 0.01) return;
     lastDrawSignature = signature;
 
     // Throttled, quantized re-bake parameters (sun + density).
@@ -525,34 +518,44 @@ export function createCloudLabSky(options: CloudLabSkyOptions): CloudLabSky {
       lastBakeParamsAt = now;
     }
 
-    try {
-      engine.draw(
-        {
-          cloud: preset.cloud,
-          lighting: preset.lighting,
-          bearing: appliedSun.bearing,
-          elevation: appliedSun.elevation,
-          density: appliedDensity,
-          wind: preset.wind,
-          ...(preset.lift !== undefined ? { lift: preset.lift } : {}),
-        },
-        {
-          position: [eye.x, eye.y, eye.z],
-          yaw: view.yaw,
-          pitch: view.pitch,
-          fov: latest.cameraFovDeg,
-          roll: view.roll,
-        },
-        latest.elapsedSeconds,
-        { quality: 0, accumulate: false },
-      );
-    } catch (error) {
-      fallback(
-        'rendu interrompu (' + (error instanceof Error ? error.message : String(error)) + ')',
-      );
-      return;
+    if (!cloudStatic) {
+      try {
+        engine.draw(
+          {
+            cloud: preset.cloud,
+            lighting: preset.lighting,
+            bearing: appliedSun.bearing,
+            elevation: appliedSun.elevation,
+            density: appliedDensity,
+            wind: preset.wind,
+            ...(preset.lift !== undefined ? { lift: preset.lift } : {}),
+          },
+          {
+            position: [eye.x, eye.y, eye.z],
+            yaw: view.yaw,
+            pitch: view.pitch,
+            fov: latest.cameraFovDeg,
+            roll: view.roll,
+          },
+          latest.elapsedSeconds,
+          { quality: 0, accumulate: false },
+        );
+      } catch (error) {
+        fallback(
+          'rendu interrompu (' + (error instanceof Error ? error.message : String(error)) + ')',
+        );
+        return;
+      }
     }
     setPresented(true);
+    // Same task as the engine draw: its preserveDrawingBuffer makes
+    // the canvas upload into the veil texture valid here.
+    veil.draw(canvas, {
+      strength: veilStrength,
+      rollRad: view.roll,
+      flowKm: flownKm,
+      horizonUvY: cloudLabHorizonUvY(view.pitch, latest.cameraFovDeg),
+    });
 
     // FPS accounting over continuous presented flight only (same guards as
     // the isolated test page: pause/background/resize never read as slow).
@@ -616,6 +619,7 @@ export function createCloudLabSky(options: CloudLabSkyOptions): CloudLabSky {
       setPresented(false);
       engine?.dispose();
       engine = null;
+      veil.dispose();
       canvas.remove();
       overlay.remove();
       flightCanvas.style.zIndex = '';
