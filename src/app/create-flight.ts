@@ -2,6 +2,7 @@ import type { ViewportControlStore } from '@engine/core/viewport-controls';
 import { precompileSceneAsync, yieldToMain } from '@engine/three/asset-loader';
 import { isAppleMobileDevice } from '@engine/three/device-capabilities';
 import type { ThreeWebGPUContext, ThreeWebGPUController } from '@engine/three/ThreeWebGPUViewport';
+import { createCloudFallbackGuard } from './cloud-fallback-guard';
 import { createFlightPipeline } from './flight-pipeline';
 import * as THREE from 'three/webgpu';
 import { createAtmosphereClouds } from '@/atmosphere/atmosphere-system';
@@ -523,8 +524,7 @@ export async function createFlight(
   let volumetricFrames = 0;
   let directProbeMean: number | null = null;
   let blackProbes = 0;
-  let lastVolumetricFrameMs = 0;
-  let slowVolumetricMs = 0;
+  const cloudFallbackGuard = createCloudFallbackGuard();
   const probeCanvas =
     typeof document === 'undefined' ? null : document.createElement('canvas');
   if (probeCanvas) {
@@ -633,15 +633,16 @@ export async function createFlight(
         if (appleMobileRenderPath && volumetricStage === 'on') {
           // Sustained slow frames or a later black frame: drop back to
           // the hybrid instanced layer before Safari kills the tab.
-          const nowMs = performance.now();
-          const frameMs = lastVolumetricFrameMs > 0 ? nowMs - lastVolumetricFrameMs : 16;
-          lastVolumetricFrameMs = nowMs;
-          slowVolumetricMs =
-            frameMs > 1000 / 18 ? slowVolumetricMs + frameMs : Math.max(0, slowVolumetricMs - frameMs * 0.5);
-          volumetricFrames++;
-          if (slowVolumetricMs > 4000) {
+          // Paused rendering (menu open) and the first frame after a
+          // pause/hidden gap never count as slow flight: they used to
+          // restore the old white instanced clouds on resume.
+          const guard = cloudFallbackGuard.observe(
+            performance.now(),
+            viewportControls.state.paused,
+          );
+          if (guard.fallback) {
             fallbackToLightweightClouds('sustained fps below 18 on iPhone');
-          } else if (volumetricFrames % 300 === 0) {
+          } else if (guard.probeDue) {
             const mean = probeFrameMean();
             if (mean === null || mean <= 4) {
               fallbackToLightweightClouds('late black frame probe on iPhone');

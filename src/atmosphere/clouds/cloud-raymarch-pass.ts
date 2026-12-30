@@ -39,17 +39,22 @@ export function computeCappedCloudRTSize(
   drawH: number,
   budget?: CloudBudget,
 ): readonly [number, number] {
-  const safeW = Math.max(64, drawW);
-  const safeH = Math.max(64, drawH);
+  const safeW = Math.max(16, drawW);
+  const safeH = Math.max(16, drawH);
   const factor = budget?.scale ?? CLOUD_RT_SCALE;
   const edge = budget?.raw ?? MAX_CLOUD_RT_LONG_EDGE;
-  let w = Math.max(64, Math.round(safeW * factor));
-  let h = Math.max(64, Math.round(safeH * factor));
+  // No per-axis 64 px floor: on iPhone portrait (draw ~215x464, scale
+  // 0.18) it forced 64x84, so each raw texel covered ~3.4x5.5 screen
+  // pixels and the resolve printed tall rectangles inside the clouds.
+  // Keeping the drawing aspect gives square texels (39x84) and fewer
+  // raymarched pixels, so the fix costs no frame rate.
+  let w = Math.max(16, Math.round(safeW * factor));
+  let h = Math.max(16, Math.round(safeH * factor));
   const longEdge = Math.max(w, h);
   if (longEdge > edge) {
     const scale = edge / longEdge;
-    w = Math.max(64, Math.round(w * scale));
-    h = Math.max(64, Math.round(h * scale));
+    w = Math.max(16, Math.round(w * scale));
+    h = Math.max(16, Math.round(h * scale));
   }
   return [w, h] as const;
 }

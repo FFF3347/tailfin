@@ -101,11 +101,20 @@ export function buildCloudResolveMaterial(
     const { logDepth: centerLogDist } = cloudDepth(u, depth, view);
     const temporalReady = u.uHistoryValid.mul(float(1).sub(u.uMotionFactor.mul(0.6)));
     const interlace = u.uCloudStridePhase.x.sub(1).toConst();
+    // The spatial kernel was tuned for desktop upsampling (~2x). At the
+    // iPhone raw scale (~5.5x) its sharp Gaussian leaves a flat plateau
+    // around each raw texel centre — visible rectangles mid-cloud.
+    // Widen the blend as upsampling grows; same taps, no extra cost,
+    // and desktop ratios (>= ~0.45) keep the original sharpness.
+    const rawRatio = u.uCloudResolution.x.div(max(u.uResolveResolution.x, float(1)));
+    const blendScale = clamp(rawRatio.mul(2.2), float(0.38), float(1));
     const sharpness = mix(
       float(0.88),
       float(2.18).sub(interlace.mul(0.22)),
       temporalReady,
-    ).toConst();
+    )
+      .mul(blendScale)
+      .toConst();
 
     const karisScale = (rgb: THREE.Node<'vec3'>) =>
       float(1.0).div(luminance(rgb).mul(0.35).add(1.0));
