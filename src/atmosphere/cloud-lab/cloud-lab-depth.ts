@@ -214,8 +214,8 @@ export function cloudLabPuffBudget(spec: CloudLabDepthSpec): number {
  * shell stays softly visible during the brief traversal. Mirrored
  * in the TSL shader (cloud-lab-objects.ts) from these constants.
  */
-export const CLOUD_LAB_NEAR_FADE_START_M = 40;
-export const CLOUD_LAB_NEAR_FADE_END_M = 520;
+export const CLOUD_LAB_NEAR_FADE_START_M = 50;
+export const CLOUD_LAB_NEAR_FADE_END_M = 780;
 
 const clamp01 = (value: number): number => Math.min(1, Math.max(0, value));
 
@@ -275,19 +275,53 @@ export function cloudLabCentreFade(
 }
 
 /**
- * Interior back-shell factor for traversal: 1 inside/near the
- * puff ellipsoid (normalised distance q ≤ 1.05), ramping to 0 at
- * q = 1.9 so a puff entering the near set never pops. Only near
- * puffs get a BackSide shell (cloud-lab-objects.ts), so the fill
+ * Interior back-shell factor for traversal: 1 only inside the
+ * puff ellipsoid (normalised distance q ≤ 0.95), ramping to 0 at
+ * q = 1.5 so a puff entering the near set never pops, and so a
+ * puff merely overhead or alongside never lays a grey interior
+ * veil over the scene. Only near puffs get a BackSide shell (cloud-lab-objects.ts), so the fill
  * cost is a few large puffs, not a DoubleSide doubling everywhere;
  * from above a deck (q ≫ 2 vertically) no back shell is drawn.
  */
 export function cloudLabBackShellFactor(ellipsoidQ: number): number {
-  return 1 - cloudLabSmoothstep(1.05, 1.9, ellipsoidQ);
+  return 1 - cloudLabSmoothstep(0.95, 1.5, ellipsoidQ);
 }
 
-/** Alpha scale of the interior shell vs the front shell. */
-export const CLOUD_LAB_BACK_SHELL_ALPHA = 0.4;
+/**
+ * Alpha scale of the interior shell vs the front shell. Kept low:
+ * inside a puff the far wall is a soft luminous haze, never a
+ * grey screen in front of the terrain.
+ */
+export const CLOUD_LAB_BACK_SHELL_ALPHA = 0.2;
+
+/**
+ * Peak alpha of one puff (« cotonneux » lot). A single lobe stays
+ * translucent; cotton density comes from several overlapping
+ * lobes compositing, the way a real cumulus core builds up. The
+ * previous scaling let one golden puff reach ≈ 0.95 alpha, so any
+ * overlap saturated into a flat grey veil.
+ */
+export function cloudLabPeakOpacity(specOpacity: number, presetDensity: number): number {
+  const density = Math.min(1.35, Math.max(0.7, presetDensity));
+  return Math.min(0.64, (specOpacity * density) / 1.8);
+}
+
+/**
+ * Pure mirror of the puff fragment density (« cotonneux » lot):
+ * a broad fresnel body (ndv = |normal·view|, 1 at the puff centre,
+ * 0 at the silhouette) gently reshaped by a low-frequency billow
+ * in [-1, 1]. The rim gate forces alpha to 0 at the silhouette
+ * whatever the billow does, so edges always dissolve instead of
+ * ending on the ellipsoid outline, and the billow can only move
+ * density by a bounded, smooth amount — no high-frequency term,
+ * no dithering, hence no grain. Mirrored in the TSL shader
+ * (cloud-lab-objects.ts).
+ */
+export function cloudLabCottonDensity(ndv: number, billow: number, erosion: number): number {
+  const body = Math.pow(clamp01(ndv), 1.2);
+  const shaped = body + Math.min(1, Math.max(-1, billow)) * erosion * 0.34;
+  return cloudLabSmoothstep(0.06, 0.86, shaped) * cloudLabSmoothstep(0, 0.3, clamp01(ndv));
+}
 
 /**
  * Normalised ellipsoid distance of the camera from a puff centre
@@ -536,9 +570,9 @@ export interface CloudLabPalette {
  * moonlit mammatus. The sun direction itself stays the game's.
  */
 export const CLOUD_LAB_PALETTES: Record<CloudLabLighting, CloudLabPalette> = {
-  gold: { top: [1.6, 0.95, 0.45], base: [0.3, 0.38, 0.55], sun: [1.0, 0.58, 0.28] },
-  dawn: { top: [1.22, 0.8, 0.56], base: [0.4, 0.44, 0.56], sun: [1.0, 0.55, 0.3] },
-  ember: { top: [1.35, 0.68, 0.4], base: [0.3, 0.33, 0.46], sun: [1.0, 0.48, 0.24] },
+  gold: { top: [1.38, 0.98, 0.62], base: [0.38, 0.45, 0.6], sun: [1.0, 0.62, 0.34] },
+  dawn: { top: [1.18, 0.86, 0.64], base: [0.46, 0.5, 0.6], sun: [1.0, 0.58, 0.36] },
+  ember: { top: [1.28, 0.74, 0.5], base: [0.36, 0.38, 0.5], sun: [1.0, 0.52, 0.3] },
   silver: { top: [1.0, 1.02, 1.05], base: [0.48, 0.53, 0.62], sun: [0.95, 0.85, 0.7] },
   alpine: { top: [1.16, 1.13, 1.09], base: [0.55, 0.6, 0.7], sun: [1.0, 0.92, 0.8] },
   storm: { top: [0.54, 0.57, 0.64], base: [0.2, 0.22, 0.28], sun: [0.6, 0.58, 0.55] },

@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest';
 import {
   cloudLabAltitudeState,
   cloudLabBackShellFactor,
+  cloudLabCottonDensity,
+  cloudLabPeakOpacity,
   cloudLabCentreFade,
   cloudLabCentreFadeEndM,
   cloudLabDistanceFade,
@@ -12,6 +14,7 @@ import {
   cloudLabPuffBudget,
   cloudLabScreenScore,
   cloudLabVisibleFraction,
+  CLOUD_LAB_BACK_SHELL_ALPHA,
   CLOUD_LAB_DEPTH_SPECS,
   CLOUD_LAB_SEAM_MARGIN_M,
   CLOUD_LAB_MAX_PUFFS,
@@ -303,7 +306,7 @@ describe('Cloud Lab puff layout and coverage', () => {
 });
 
 describe('Cloud Lab traversal fades and palette', () => {
-  it('near fade dissolves close fragments, full density past 520 m', () => {
+  it('near fade dissolves close fragments, full density past 780 m', () => {
     expect(cloudLabNearFade(0)).toBe(0);
     expect(cloudLabNearFade(CLOUD_LAB_NEAR_FADE_START_M)).toBe(0);
     expect(cloudLabNearFade(CLOUD_LAB_NEAR_FADE_END_M)).toBe(1);
@@ -316,16 +319,22 @@ describe('Cloud Lab traversal fades and palette', () => {
       previous = fade;
     }
     // Mid-traversal the far shell (~600 m through a tower) is
-    // present but the entry shell is gone: no permanent whiteout.
-    expect(cloudLabNearFade(150)).toBeLessThan(0.2);
-    expect(cloudLabNearFade(600)).toBe(1);
+    // present but still soft, and the entry shell is gone: no
+    // permanent whiteout, no grey wall inside the puff.
+    expect(cloudLabNearFade(150)).toBeLessThan(0.1);
+    expect(cloudLabNearFade(600)).toBeGreaterThan(0.75);
+    expect(cloudLabNearFade(600)).toBeLessThan(0.9);
   });
 
-  it('B3 back-shell factor: full inside, zero far, monotonic ramp', () => {
+  it('B3 back-shell factor: full inside only, zero far, monotonic ramp', () => {
     expect(cloudLabBackShellFactor(0)).toBe(1);
-    expect(cloudLabBackShellFactor(1.05)).toBe(1);
-    expect(cloudLabBackShellFactor(1.9)).toBe(0);
+    expect(cloudLabBackShellFactor(0.95)).toBe(1);
+    // A puff merely overhead/alongside (q ≈ 1.3) no longer lays an
+    // interior veil over the scene; fully gone by q = 1.5.
+    expect(cloudLabBackShellFactor(1.3)).toBeLessThan(0.35);
+    expect(cloudLabBackShellFactor(1.5)).toBe(0);
     expect(cloudLabBackShellFactor(4)).toBe(0);
+    expect(CLOUD_LAB_BACK_SHELL_ALPHA).toBeLessThanOrEqual(0.25);
     let previous = 2;
     for (let q = 0; q <= 3; q += 0.1) {
       const factor = cloudLabBackShellFactor(q);
@@ -355,6 +364,63 @@ describe('Cloud Lab traversal fades and palette', () => {
       expect(Math.max(...palette.top)).toBeLessThan(0.7);
       expect(Math.max(...palette.base)).toBeLessThan(0.3);
     }
+  });
+});
+
+describe('Cloud Lab cotonneux density (no grain, no veil)', () => {
+  it('rim always dissolves to 0, centre stays dense, whatever the billow', () => {
+    for (const erosion of [0.25, 0.42, 0.55]) {
+      for (const billow of [-1, -0.5, 0, 0.5, 1]) {
+        expect(cloudLabCottonDensity(0, billow, erosion)).toBe(0);
+        expect(cloudLabCottonDensity(0.05, billow, erosion)).toBeLessThan(0.05);
+        expect(cloudLabCottonDensity(1, billow, erosion)).toBeGreaterThan(0.9);
+      }
+    }
+  });
+
+  it('density is a broad smooth body: monotonic in ndv, bounded billow effect', () => {
+    for (const billow of [-1, 0, 1]) {
+      let previous = -1;
+      for (let ndv = 0; ndv <= 1.001; ndv += 0.05) {
+        const density = cloudLabCottonDensity(ndv, billow, 0.42);
+        expect(density).toBeGreaterThanOrEqual(previous);
+        expect(density).toBeLessThanOrEqual(1);
+        previous = density;
+      }
+    }
+    // The whole billow swing moves mid-puff density gently (large
+    // soft lobes), never the ±0.5 speckle of the old erosion.
+    const swing = cloudLabCottonDensity(0.5, 1, 0.42) - cloudLabCottonDensity(0.5, -1, 0.42);
+    expect(swing).toBeGreaterThan(0.05);
+    expect(swing).toBeLessThan(0.55);
+    // Mid-body is translucent: cotton builds by overlap.
+    expect(cloudLabCottonDensity(0.5, 0, 0.42)).toBeLessThan(0.55);
+  });
+
+  it('one lobe never saturates: peak opacity stays translucent', () => {
+    // Golden cumulus at default coverage (density ≈ 1.28) used to
+    // reach ≈ 0.95 alpha per puff — any overlap became grey veil.
+    const golden = cloudLabPeakOpacity(
+      CLOUD_LAB_DEPTH_SPECS.cumulus.opacity,
+      presetForWeather('golden-cumulus', 12, 0.51).density,
+    );
+    expect(golden).toBeGreaterThan(0.45);
+    expect(golden).toBeLessThan(0.65);
+    for (const family of FAMILIES) {
+      expect(cloudLabPeakOpacity(CLOUD_LAB_DEPTH_SPECS[family].opacity, 1.35)).toBeLessThanOrEqual(
+        0.64,
+      );
+    }
+    expect(cloudLabPeakOpacity(CLOUD_LAB_DEPTH_SPECS.cirrus.opacity, 1.05)).toBeLessThan(0.3);
+    // Three overlapping lobes still build a near-opaque core.
+    expect(1 - Math.pow(1 - golden, 3)).toBeGreaterThan(0.9);
+  });
+
+  it('golden bases are lifted luminous blue-grey, not flat grey', () => {
+    const gold = CLOUD_LAB_PALETTES.gold;
+    expect(gold.base[0]).toBeGreaterThanOrEqual(0.35);
+    expect(gold.base[2]).toBeGreaterThan(gold.base[0]);
+    expect(gold.top[0]).toBeGreaterThan(gold.top[2] + 0.4);
   });
 });
 
@@ -456,6 +522,62 @@ describe('Cloud Lab objects in the scene (runtime)', () => {
     objects.dispose();
   });
 
+  it('aPuffCentre tracks the instance translation, geometry is the unit sphere', () => {
+    // Garde-fou for the positionLocal blocker: billow/topness read
+    // positionGeometry (pre-instance, radius 1) and the vertex dent
+    // shrinks toward aPuffCentre. If the centre attribute ever
+    // desyncs from the instance matrix (sort order, rebase, wrap),
+    // the dent would drag vertices toward a stale centre — this
+    // pins them together far from the origin, where an
+    // origin-relative dent would be off by kilometres.
+    const scene = new THREE.Scene();
+    const objects = createCloudLabObjects(scene);
+    const stats = objects.update({
+      cameraPos: { x: 123_000, y: DEFAULT_CRUISE_M, z: -45_000 },
+      preset: golden,
+      coverage: 1,
+      sunElevationDeg: 12,
+      sunAzimuthDeg: 318,
+      elapsedSeconds: 3,
+      qualityFraction: 1,
+    });
+    expect(stats.drawn).toBeGreaterThan(40);
+    for (const name of ['CloudLabPuffs', 'CloudLabPuffInteriors']) {
+      const mesh = objects.group.children.find(
+        (child) => child.name === name,
+      ) as THREE.InstancedMesh;
+      const centre = mesh.geometry.getAttribute('aPuffCentre') as THREE.InstancedBufferAttribute;
+      expect(centre).toBeDefined();
+      expect(centre.itemSize).toBe(3);
+      for (let instance = 0; instance < mesh.count; instance++) {
+        // Centre attribute == instance-matrix translation, exactly
+        // the same floats writeInstance composed.
+        expect(centre.array[instance * 3]).toBe(mesh.instanceMatrix.array[instance * 16 + 12]);
+        expect(centre.array[instance * 3 + 1]).toBe(mesh.instanceMatrix.array[instance * 16 + 13]);
+        expect(centre.array[instance * 3 + 2]).toBe(mesh.instanceMatrix.array[instance * 16 + 14]);
+        // Centre altitude inside the announced band: the dent can
+        // only shrink the offset from here, never leave the band.
+        expect(centre.array[instance * 3 + 1]).toBeGreaterThanOrEqual(stats.spec.baseM);
+        expect(centre.array[instance * 3 + 1]).toBeLessThanOrEqual(stats.spec.topM);
+      }
+      // positionGeometry domain really is the unit sphere the
+      // billow frequency (≈3.4–4.5 rad/unit) and topness assume.
+      const position = mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
+      let maxRadius = 0;
+      for (let vertex = 0; vertex < position.count; vertex++) {
+        const radius = Math.hypot(
+          position.array[vertex * 3]!,
+          position.array[vertex * 3 + 1]!,
+          position.array[vertex * 3 + 2]!,
+        );
+        maxRadius = Math.max(maxRadius, radius);
+        expect(radius).toBeLessThanOrEqual(1.0001);
+      }
+      expect(maxRadius).toBeGreaterThan(0.99);
+    }
+    objects.dispose();
+  });
+
   it('B3 interior shells only for near puffs, never from far above', () => {
     const scene = new THREE.Scene();
     const objects = createCloudLabObjects(scene);
@@ -515,7 +637,7 @@ describe('Cloud Lab profondeur réelle wiring', () => {
   const atmosphere = readFileSync('src/atmosphere/atmosphere-system.ts', 'utf8');
 
   it('shows the lot badge, DIAG depth readout and manual toggle', () => {
-    expect(sky).toContain('+ Cloud Lab vol réel · profondeur réelle');
+    expect(sky).toContain('+ Cloud Lab vol réel · cotonneux');
     expect(sky).toContain('DIAG Cloud Lab');
     expect(sky).toContain('FPS vol');
     expect(sky).toContain('base ');
@@ -561,10 +683,50 @@ describe('Cloud Lab profondeur réelle wiring', () => {
     expect(objects).toContain('THREE.FrontSide');
     expect(objects).not.toContain('THREE.DoubleSide');
     expect(sky).toContain('coques int.');
+    // Cotonneux: low-frequency billow only — no high-frequency
+    // erosion term, no hash/dither grain, inward vertex billow,
+    // translucent single lobes.
+    expect(objects).toContain('billowNode');
+    expect(objects).toContain('material.positionNode');
+    expect(objects).toContain('cloudLabPeakOpacity(');
+    expect(objects).not.toContain('9.1');
+    expect(objects).not.toContain('8.3');
+    expect(objects).not.toContain('hash(');
+    expect(objects).not.toContain('fract(');
     // Pooled frame records, screen-size shedding.
     expect(objects).not.toContain('placed.push');
     expect(objects).not.toContain('placed.slice');
     expect(objects).toContain('cloudLabScreenScore(');
+  });
+
+  it('billow/topness use unit-sphere positionGeometry, dent is centre-relative', () => {
+    // Reviewer blocker garde-fou: three TSL positionLocal is
+    // POST-instance (instanceMatrix × position, metres, puff
+    // centre included) and positionNode runs after instancing.
+    // Reading it as unit-sphere coordinates caused per-metre
+    // billow grain, saturated topness and a dent toward the world
+    // origin. Pin the coordinate spaces in source, comments
+    // stripped so only code counts.
+    const code = objects.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+    // Billow domain and topness up-ness: pre-instance unit sphere.
+    expect(code).toContain('positionGeometry.mul(1.15)');
+    expect(code).toContain('positionGeometry.y.mul(0.5).add(0.5)');
+    // Dent: centre + (post-instance vertex − centre) × (1 − dent),
+    // centre carried by its own instanced attribute.
+    expect(code).toContain("geometry.setAttribute('aPuffCentre', centreAttribute)");
+    expect(code).toContain('const offsetFromCentre = positionLocal.sub(puffCentre)');
+    expect(code).toContain('return puffCentre.add(offsetFromCentre.mul(float(1).sub(dent)))');
+    expect(code).toContain('shell.centreAttribute.setXYZ(index, record.x, puff.yM, record.z)');
+    // The three blocker patterns, banned outright.
+    expect(code).not.toContain('positionLocal.mul(1.15)');
+    expect(code).not.toContain('positionLocal.y');
+    expect(code).not.toContain('positionLocal.mul(float(1).sub(dent))');
+    // positionLocal may appear in code exactly twice: the import
+    // and the centre-relative offset. Any new use must re-prove
+    // its coordinate space and update this count deliberately.
+    expect(code.match(/positionLocal/g)).toHaveLength(2);
+    // positionGeometry exactly three times: import, billow, topness.
+    expect(code.match(/positionGeometry/g)).toHaveLength(3);
   });
 
   it('native dome stays visible, only lightweight clouds hide', () => {

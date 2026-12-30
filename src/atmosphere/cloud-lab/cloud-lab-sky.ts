@@ -35,9 +35,9 @@ import {
  * lightweight cloud layer is hidden while these objects are active
  * (onActiveChange), and restored when they are switched off.
  *
- * Honest limits: puffs are soft alpha ellipsoids with procedural
- * erosion, not a volumetric raymarch — silhouettes are rounder
- * than the isolated Cloud Lab page, the interior is a single
+ * Honest limits: puffs are soft alpha lobes with low-frequency
+ * billow (« cotonneux »), not a volumetric raymarch — silhouettes
+ * are rounder than the isolated Cloud Lab page, the interior is a single
  * back-shell haze on near puffs only (not a volume), and
  * overlapping puffs composite in CPU back-to-front order without
  * per-fragment sorting. In exchange the depth, altitude (geometry
@@ -87,7 +87,7 @@ export interface CloudLabSkyOptions {
   readonly onActiveChange: (active: boolean) => void;
 }
 
-const BADGE_LABEL = '+ Cloud Lab vol réel · profondeur réelle';
+const BADGE_LABEL = '+ Cloud Lab vol réel · cotonneux';
 /** Adaptive drawn-instance fractions, nearest puffs kept. */
 const QUALITY_STEPS = [1, 0.75, 0.55] as const;
 

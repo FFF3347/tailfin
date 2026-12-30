@@ -10,6 +10,7 @@ import {
   mix,
   normalize,
   normalWorld,
+  positionGeometry,
   positionLocal,
   positionView,
   positionWorld,
@@ -31,6 +32,7 @@ import {
   cloudLabCentreFade,
   cloudLabCentreFadeEndM,
   cloudLabEllipsoidQ,
+  cloudLabPeakOpacity,
   cloudLabScreenScore,
   cloudLabVisibleFraction,
   generateCloudLabLayout,
@@ -54,10 +56,35 @@ import type { CloudLabPreset, Vec3Like } from './cloud-lab-sync';
  * geometry clamped inside them, and coverage is the visible
  * cluster fraction.
  *
- * Shading is procedural TSL, no texture and no raymarch: fresnel
- * rim density, value-noise erosion per puff seed, warm lit tops
- * over grey-blue bases by world height in the band, wrap sun
- * lighting plus forward-scattering edge glow toward the sun.
+ * Shading is procedural TSL, no texture and no raymarch
+ * (« cotonneux » lot): a broad fresnel body reshaped only by
+ * low-frequency billow waves (three directional sines across the
+ * whole puff, per-puff seed) and an inward-only vertex billow of
+ * the same scale, so silhouettes read as cauliflower lobes, never
+ * as plain ellipsoids. There is deliberately no high-frequency
+ * noise, hash or dithering term: the previous product-of-sines
+ * erosion (up to ≈17 rad/unit after its 1.9× domain scale,
+ * ±0.5 density) speckled every puff
+ * with visible grain.
+ *
+ * Coordinate-space trap (reviewer blocker, fixed): in three TSL
+ * `positionLocal` is POST-instance — instancedMesh() assigns
+ * instanceMatrix × position into it before positionNode runs —
+ * so it is in metres and includes the puff centre (kilometres
+ * from the origin). Reading it as unit-sphere coordinates made
+ * the billow a ≈3–4.5 rad-per-METRE wave (grain, phase tied to
+ * the centre), saturated topness (local y = altitude in metres),
+ * and scaled the vertex dent toward the world origin instead of
+ * the puff centre. Unit-sphere terms (billow, topness) therefore
+ * read `positionGeometry` (pre-instance attribute, radius 1),
+ * and the dent — which must run in post-instance space — is
+ * centre-relative via the aPuffCentre instanced attribute:
+ * centre + (positionLocal − centre) × (1 − dent), never
+ * positionLocal × (1 − dent). One lobe stays translucent
+ * (cloudLabPeakOpacity); cotton density builds from overlapping
+ * lobes. Warm lit tops over lifted blue-grey bases by world
+ * height in the band, wrap sun lighting with a warm sun-facing
+ * tint plus a gentle forward-scattering edge glow.
  *
  * Fades: near fragments dissolve per-fragment (positionView), so
  * entering a puff is a soft passage rather than a whiteout or a
@@ -68,8 +95,9 @@ import type { CloudLabPreset, Vec3Like } from './cloud-lab-sync';
  * fade let huge offset puffs reappear at alpha ≈ 1.
  *
  * Traversal interior: a second InstancedMesh draws the BackSide
- * shell of near puffs only (ellipsoid q < 1.9, alpha ramped by q,
- * 0.4× front alpha), so inside a puff the far wall is a soft haze
+ * shell of puffs the camera is inside or entering only
+ * (ellipsoid q < 1.5, alpha ramped by q, 0.2× front alpha), so
+ * inside a puff the far wall is a soft haze
  * instead of empty air, without paying DoubleSide fill on the
  * whole field. From above a deck no back shell is drawn (q ≫ 2
  * vertically). Honest limit: it is one ellipsoid shell, not a
@@ -145,9 +173,10 @@ export function createCloudLabObjects(scene: THREE.Scene): CloudLabObjects {
   // alpha scale carries the centre-distance fade (× back-shell
   // factor on the interior mesh), computed on the CPU per instance.
   const makeShell = (side: THREE.Side, name: string, renderOrder: number) => {
-    // Smooth silhouette from the fresnel alpha, not from
-    // tessellation: 16×12 segments ≈ 350 triangles per puff.
-    const geometry = new THREE.SphereGeometry(1, 16, 12);
+    // Smooth silhouette from the fresnel alpha and the vertex
+    // billow, not from tessellation alone: 20×14 segments
+    // ≈ 540 triangles per puff, still one instanced draw.
+    const geometry = new THREE.SphereGeometry(1, 20, 14);
     const dataAttribute = new THREE.InstancedBufferAttribute(
       new Float32Array(CLOUD_LAB_MAX_PUFFS * 3),
       3,
@@ -155,6 +184,17 @@ export function createCloudLabObjects(scene: THREE.Scene): CloudLabObjects {
     dataAttribute.setUsage(THREE.DynamicDrawUsage);
     geometry.setAttribute('aPuffData', dataAttribute);
     const puffData = attribute('aPuffData', 'vec3');
+    // Puff centre in metres (the instance-matrix translation),
+    // rewritten alongside the matrix in writeInstance. The vertex
+    // dent runs post-instance, so it needs the centre explicitly
+    // to shrink toward the puff, not toward the world origin.
+    const centreAttribute = new THREE.InstancedBufferAttribute(
+      new Float32Array(CLOUD_LAB_MAX_PUFFS * 3),
+      3,
+    );
+    centreAttribute.setUsage(THREE.DynamicDrawUsage);
+    geometry.setAttribute('aPuffCentre', centreAttribute);
+    const puffCentre = attribute('aPuffCentre', 'vec3');
     // three flips normalWorld on back faces; the geometric normal
     // (for sun/topness) is recovered with the side sign, and the
     // fresnel uses |dot| so density is correct on either shell.
@@ -167,34 +207,73 @@ export function createCloudLabObjects(scene: THREE.Scene): CloudLabObjects {
       fog: false,
       side,
     });
+    // Low-frequency billow, shared by the vertex displacement and
+    // the fragment density: three directional sine waves whose
+    // wavelength spans the puff (≈ 3.4–4.5 rad per unit sphere
+    // after the 1.15× domain scale), phase-shifted by the per-puff seed in
+    // the instanced attribute so back-to-front sorting never
+    // changes the pattern. A sum of broad waves cannot speckle:
+    // no product grid, no hash, no dithering — no grain.
+    // Domain is positionGeometry (pre-instance unit sphere), NOT
+    // positionLocal: the latter is post-instance metres including
+    // the puff centre, which turned these waves into per-metre
+    // grain whose phase depended on where the puff sits.
+    const billowNode = () => {
+      const seedPhase = puffData.x.mul(23.7);
+      const drift = uTime.mul(0.008);
+      const p = positionGeometry.mul(1.15);
+      return sin(
+        dot(p, vec3(1.7, 2.3, 0.9))
+          .add(seedPhase)
+          .add(drift),
+      )
+        .mul(0.52)
+        .add(
+          sin(
+            dot(p, vec3(-2.6, 1.1, 2.0))
+              .sub(seedPhase.mul(0.63))
+              .sub(drift.mul(0.7)),
+          ).mul(0.31),
+        )
+        .add(
+          sin(
+            dot(p, vec3(0.8, -3.1, 2.2))
+              .add(seedPhase.mul(1.37))
+              .add(1.7),
+          ).mul(0.17),
+        );
+    };
+    // Cauliflower silhouette: dent the sphere inward by the same
+    // billow (≤ 13 % of the radius). Inward only, so the puff can
+    // never grow past its layout scale — the announced altitude
+    // band containment stays geometrically true.
+    // positionNode is evaluated AFTER instancing, so positionLocal
+    // here is the post-instance vertex in metres (centre included):
+    // the dent must shrink the centre-relative offset only.
+    // positionLocal × (1 − dent) would drag every vertex up to
+    // 13 % of its distance to the world origin (hundreds of
+    // metres, altitude band included) — never write that.
+    material.positionNode = Fn(() => {
+      const dent = smoothstep(float(-0.75), float(0.9), billowNode()).mul(0.13);
+      const offsetFromCentre = positionLocal.sub(puffCentre);
+      return puffCentre.add(offsetFromCentre.mul(float(1).sub(dent)));
+    })();
     material.colorNode = Fn(() => {
       const normal = normalize(normalWorld);
       const geoNormal = normal.mul(float(normalSign));
       const viewDir = normalize(cameraPosition.sub(positionWorld));
       const ndv = clamp(dot(normal, viewDir).abs(), 0, 1);
-      // Soft volumetric-looking edge: centre dense, rim dissolves.
-      const rim = pow(ndv, 1.5);
-      // Per-puff procedural erosion; seed rides in an instanced
-      // attribute so back-to-front sorting never changes the pattern.
-      const seed = puffData.x.mul(39.7);
-      const p = positionLocal.mul(1.9).add(vec3(seed, seed.mul(0.37), seed.mul(0.73)));
-      const drift = uTime.mul(0.01);
-      const n1 = sin(p.x.mul(2.1).add(drift))
-        .mul(sin(p.y.mul(2.7)))
-        .mul(sin(p.z.mul(1.9).sub(drift)));
-      const n2 = sin(p.x.mul(4.7).sub(drift.mul(1.7)))
-        .mul(sin(p.y.mul(5.3).add(1.7)))
-        .mul(sin(p.z.mul(4.1)));
-      const n3 = sin(p.x.mul(9.1).add(3.1)).mul(sin(p.z.mul(8.3).sub(1.3)));
-      const noise = n1.mul(0.62).add(n2.mul(0.26)).add(n3.mul(0.07)); // -1..1
-      const density = clamp(
-        rim
-          .mul(1.35)
-          .add(noise.mul(uErosion.mul(1.25)))
-          .sub(uErosion.mul(0.6)),
-        0,
-        1,
-      );
+      const billow = billowNode();
+      // Cotton density (pure mirror: cloudLabCottonDensity): broad
+      // fresnel body, billow shifts it by at most erosion × 0.34,
+      // and the rim gate dissolves the silhouette to alpha 0
+      // whatever the billow does — soft edges, no ellipsoid outline.
+      const body = pow(ndv, 1.2);
+      const density = smoothstep(
+        float(0.06),
+        float(0.86),
+        body.add(billow.mul(uErosion).mul(0.34)),
+      ).mul(smoothstep(float(0), float(0.3), ndv));
       // Traversal fade on real fragment view distance; the
       // distance fade arrives per-instance in puffData.z.
       const viewDistance = length(positionView);
@@ -203,22 +282,35 @@ export function createCloudLabObjects(scene: THREE.Scene): CloudLabObjects {
         float(CLOUD_LAB_NEAR_FADE_END_M),
         viewDistance,
       );
-      const alpha = smoothstep(0.0, 1.0, density).mul(uOpacity).mul(nearFade).mul(puffData.z);
-      // Warm tops over grey-blue bases, by height inside the band
-      // plus the puff's own up-facing-ness (local y, side-proof).
+      const alpha = density.mul(uOpacity).mul(nearFade).mul(puffData.z);
+      // Warm tops over lifted blue-grey bases, by height inside the
+      // band plus the puff's own up-facing-ness (unit-sphere y from
+      // positionGeometry, −1..1, side-proof; instance rotation is
+      // yaw-only so it stays world-up), eased so the gradient never
+      // bands. positionLocal.y would be altitude in metres and
+      // saturate topness to 1 everywhere.
       const heightFrac = clamp(positionWorld.y.sub(uBaseM).div(uTopM.sub(uBaseM)), 0, 1);
-      const topness = clamp(
-        heightFrac.mul(0.8).add(positionLocal.y.mul(0.5).add(0.5).mul(0.35)).sub(0.08),
+      const topnessRaw = clamp(
+        heightFrac.mul(0.72).add(positionGeometry.y.mul(0.5).add(0.5).mul(0.38)).sub(0.05),
         0,
         1,
       );
+      const topness = smoothstep(float(0.08), float(0.92), topnessRaw);
+      // Wrap sun lighting with a lifted shadow side: bases stay
+      // luminous blue-grey instead of flattening into a grey veil.
+      // The billow adds a whisper of internal modelling (±7 %).
       const sunWrap = clamp(dot(geoNormal, normalize(uSunDir)).mul(0.5).add(0.5), 0, 1);
-      const shade = float(0.6).add(pow(sunWrap, 1.6).mul(0.58)).mul(puffData.y);
-      const lit = mix(uBaseColor, uTopColor, topness).mul(shade);
-      // Forward scattering: edges glow warm when looking toward the sun.
+      const shade = float(0.8)
+        .add(pow(sunWrap, 1.5).mul(0.38))
+        .mul(puffData.y)
+        .mul(float(1).add(billow.mul(0.07)));
+      const sunFacing = uSunTint.mul(pow(sunWrap, 3).mul(0.1));
+      const lit = mix(uBaseColor, uTopColor, topness).mul(shade).add(sunFacing);
+      // Forward scattering: edges glow warm when looking toward
+      // the sun, kept gentle so it never reads as a halo veil.
       const viewRay = normalize(positionWorld.sub(cameraPosition));
       const phase = pow(clamp(dot(viewRay, normalize(uSunDir)), 0, 1), 5);
-      const glow = uSunTint.mul(phase.mul(float(1).sub(rim)).mul(0.8));
+      const glow = uSunTint.mul(phase.mul(float(1).sub(body)).mul(0.42));
       return vec4(lit.add(glow), alpha);
     })();
 
@@ -231,7 +323,7 @@ export function createCloudLabObjects(scene: THREE.Scene): CloudLabObjects {
     mesh.renderOrder = renderOrder;
     mesh.count = 0;
     group.add(mesh);
-    return { geometry, material, mesh, dataAttribute };
+    return { geometry, material, mesh, dataAttribute, centreAttribute };
   };
 
   const front = makeShell(THREE.FrontSide, 'CloudLabPuffs', 5);
@@ -246,6 +338,7 @@ export function createCloudLabObjects(scene: THREE.Scene): CloudLabObjects {
   for (const shell of [front, back]) {
     for (let i = 0; i < CLOUD_LAB_MAX_PUFFS; i++) {
       shell.dataAttribute.setXYZ(i, 0, 1, 0);
+      shell.centreAttribute.setXYZ(i, 0, 0, 0);
       shell.mesh.setMatrixAt(i, matrix.makeScale(0.001, 0.001, 0.001));
     }
   }
@@ -310,8 +403,13 @@ export function createCloudLabObjects(scene: THREE.Scene): CloudLabObjects {
     scale.set(puff.scaleX, puff.scaleY, puff.scaleZ);
     matrix.compose(position, quaternion, scale);
     shell.mesh.setMatrixAt(index, matrix);
-    const shadeVar = 0.85 + 0.3 * ((puff.seed * 7.13) % 1);
+    // Narrow per-puff shade spread: wide spreads made each lobe
+    // read as a separate flat ellipsoid patch.
+    const shadeVar = 0.94 + 0.12 * ((puff.seed * 7.13) % 1);
     shell.dataAttribute.setXYZ(index, puff.seed, shadeVar, alphaScale);
+    // Same translation as the instance matrix above: the vertex
+    // dent shrinks toward this centre, in the same draw order.
+    shell.centreAttribute.setXYZ(index, record.x, puff.yM, record.z);
   };
 
   return {
@@ -342,10 +440,7 @@ export function createCloudLabObjects(scene: THREE.Scene): CloudLabObjects {
       targetTop.setRGB(palette.top[0], palette.top[1], palette.top[2]);
       targetBase.setRGB(palette.base[0], palette.base[1], palette.base[2]);
       targetSun.setRGB(palette.sun[0], palette.sun[1], palette.sun[2]);
-      const targetOpacity = Math.min(
-        0.97,
-        (spec.opacity * Math.min(1.35, Math.max(0.7, input.preset.density))) / 1.15,
-      );
+      const targetOpacity = cloudLabPeakOpacity(spec.opacity, input.preset.density);
       if (!coloursSnapped) {
         uTopColor.value.copy(targetTop);
         uBaseColor.value.copy(targetBase);
@@ -426,6 +521,8 @@ export function createCloudLabObjects(scene: THREE.Scene): CloudLabObjects {
       back.mesh.instanceMatrix.needsUpdate = true;
       front.dataAttribute.needsUpdate = true;
       back.dataAttribute.needsUpdate = true;
+      front.centreAttribute.needsUpdate = true;
+      back.centreAttribute.needsUpdate = true;
 
       const totalClusters = spec.grid * spec.grid;
       return {

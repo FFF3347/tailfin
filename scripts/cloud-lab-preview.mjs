@@ -92,12 +92,10 @@ if (!index.includes('../assets/')) {
   throw new Error('Preview index.html does not reference ../assets/ — base is wrong.');
 }
 const badgeFound = files.some((file) =>
-  readFileSync(join(root, 'public', file), 'utf8').includes(
-    '+ Cloud Lab vol réel · profondeur réelle',
-  ),
+  readFileSync(join(root, 'public', file), 'utf8').includes('+ Cloud Lab vol réel · cotonneux'),
 );
 if (!badgeFound) {
-  throw new Error('Badge "+ Cloud Lab vol réel · profondeur réelle" not found in built chunks.');
+  throw new Error('Badge "+ Cloud Lab vol réel · cotonneux" not found in built chunks.');
 }
 
 writeFileSync(
@@ -116,7 +114,7 @@ writeFileSync(
     '- `index.html` : entrée buildée, base `../` (résout vers `public/`).',
     '- Chunks JS/CSS buildés : `public/assets/` (liste dans `preview-files.json`).',
     '- Assets avion : fichiers déjà versionnés, aucun doublon. Les nuages du vol',
-    '  sont des objets 3D dans la scène (profondeur réelle), sans moteur externe.',
+    '  sont des objets 3D cotonneux dans la scène (profondeur réelle), sans moteur externe.',
     '',
     'Régénérer : `node scripts/cloud-lab-preview.mjs` après tout changement de code,',
     'puis re-vérifier le badge servi sur le nouveau SHA épinglé.',
