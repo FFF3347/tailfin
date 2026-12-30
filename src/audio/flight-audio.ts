@@ -100,12 +100,14 @@ export function createFlightAudio(): FlightAudioController {
     },
   );
 
-  // Leaving the page must silence the reactor immediately and keep it
-  // silent: gain to zero now, context suspended, radio/studio stopped.
-  // There is deliberately NO automatic resume on return — sound only
-  // comes back on the pilot's next gesture (unlockInternal), so a
-  // backgrounded or restored page can never restart audio by itself.
-  function suspendForLifecycle(): void {
+  // Leaving the page must silence the reactor definitively: gain to
+  // zero now, radio/studio stopped, and the AudioContext CLOSED — a
+  // merely suspended context was observed staying alive in the
+  // background, reactor audible over other apps. There is deliberately
+  // NO automatic resume on return: the graph is rebuilt only on the
+  // pilot's next gesture (unlockInternal), so a backgrounded or
+  // restored page can never restart audio by itself.
+  function closeForLifecycle(): void {
     lifecycleSuspended = true;
     clearThunder();
     radio.suspend();
@@ -116,10 +118,11 @@ export function createFlightAudio(): FlightAudioController {
       graph.masterGain.gain.setValueAtTime(0, now);
       mixTarget = -1;
     }
-    if (ctx && ctx.state === 'running') void ctx.suspend().catch(() => {});
+    _unlocked = false;
+    if (ctx && ctx.state !== 'closed') void ctx.close().catch(() => {});
   }
   const lifecycle = createAudioLifecycle({
-    suspend: suspendForLifecycle,
+    suspend: closeForLifecycle,
     resume: () => {},
     canResume: () => false,
   });
@@ -150,6 +153,28 @@ export function createFlightAudio(): FlightAudioController {
     // Never (re)start audio while the page is hidden, whatever called us.
     if (typeof document !== 'undefined' && document.visibilityState === 'hidden')
       return false;
+    if (graph && graph.ctx.state === 'closed') {
+      // Context was closed on page leave: drop the dead graph (its
+      // sources can never sound again) and rebuild exactly one fresh
+      // graph on this gesture. No duplicate sources, no ghost resume.
+      try {
+        airdrop?.dispose();
+      } catch {
+        // Already dead with its context.
+      }
+      try {
+        launch?.dispose();
+      } catch {
+        // Already dead with its context.
+      }
+      airdrop = undefined;
+      launch = undefined;
+      radio.resetStudio();
+      graph = null;
+      prepared = prepareEngineAudio();
+    } else if (!graph && prepared?.ctx.state === 'closed') {
+      prepared = prepareEngineAudio();
+    }
     const g = ensureGraph();
     if (!g) return false;
     try {

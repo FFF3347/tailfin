@@ -14,6 +14,8 @@ export interface CabinRadioInternal extends CabinRadioController {
   suspend(): void;
   /** Page back: restart the kept station exactly once. */
   resume(): void;
+  /** Audio context was closed/recreated: drop the studio bound to it. */
+  resetStudio(): void;
   dispose(): void;
 }
 
@@ -144,6 +146,10 @@ export function createCabinRadio(
       if (disposed || !suspended) return;
       suspended = false;
       if (selected !== 'off') setRadioStation(selected);
+    },
+    resetStudio() {
+      studio?.dispose();
+      studio = null;
     },
     dispose() {
       if (disposed) return;

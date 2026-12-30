@@ -425,7 +425,7 @@ export function DeparturePanel({
             )}
             {selected && (
               <small>
-                STABILITÉ IPHONE V2 · nuages volumétriques PC anti-écran-noir + flamme réacteur + virages arcade + Mirage détaillé + vrais nuages · artefacts corrigés · pause sans repli · son coupé en arrière-plan · budget mémoire réduit · Pau · cockpit Mirage — Altitude de départ : {START_ALTITUDE_M.toLocaleString('fr-FR')} m au-dessus du
+                STABILITÉ IPHONE V2 · nuages volumétriques PC anti-écran-noir + flamme réacteur + virages arcade + Mirage détaillé + vrais nuages · artefacts corrigés · pause sans repli · son arrêté hors page · budget mémoire réduit · Pau · cockpit Mirage — Altitude de départ : {START_ALTITUDE_M.toLocaleString('fr-FR')} m au-dessus du
                 niveau de la mer, relevée automatiquement au-dessus du relief si nécessaire.
               </small>
             )}
