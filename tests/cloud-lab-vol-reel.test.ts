@@ -2,10 +2,15 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   adaptPixelBudget,
+  cloudLabAheadEye,
+  cloudLabEyeAltitudeKm,
   cloudLabViewFromCamera,
   cloudLabWrapSpanKm,
   CLOUD_LAB_BUDGET,
+  CLOUD_LAB_FRAME,
   CLOUD_LAB_SPAN_KM,
+  MANUAL_PRESETS,
+  reflectCoord,
   isBlanketFamily,
   isOpaqueWebGpuAlphaMode,
   shouldFallbackOnContextLoss,
@@ -176,7 +181,7 @@ describe('Cloud Lab live sky wiring', () => {
   const flight = readFileSync('src/app/create-flight.ts', 'utf8');
 
   it('shows the lot badge, DIAG and manual toggle with mobile wording', () => {
-    expect(sky).toContain('+ Cloud Lab vol réel');
+    expect(sky).toContain('+ Cloud Lab vol réel · nuages densifiés');
     expect(sky).toContain('DIAG Cloud Lab');
     expect(sky).toContain('repli ciel Tailfin');
     expect(sky).toContain('En mobilité');
@@ -194,10 +199,12 @@ describe('Cloud Lab live sky wiring', () => {
   });
 
   it('wraps blanket traversal and retries context loss on a fresh canvas', () => {
-    // update() wraps through the per-family period, blankets included.
+    // update() wraps through the per-family period, blankets included;
+    // frame() anchors finite families ahead and remaps eye altitude.
     expect(sky).toContain("cloudLabWrapSpanKm(family, 'x')");
     expect(sky).toContain("cloudLabWrapSpanKm(family, 'z')");
-    expect(sky).not.toContain('isBlanketFamily(family)');
+    expect(sky).toContain('cloudLabAheadEye(preset.cloud');
+    expect(sky).toContain('cloudLabEyeAltitudeKm(preset.cloud');
     // Retry after context loss swaps in a new canvas element (a lost
     // canvas keeps returning its lost context) and rebinds the listener
     // through the same factory; manual off survives a context loss.
@@ -207,5 +214,87 @@ describe('Cloud Lab live sky wiring', () => {
     // Opaque WebGPU canvas falls back with a DIAG reason.
     expect(sky).toContain('getConfiguration');
     expect(sky).toContain('alphaMode opaque');
+  });
+});
+
+describe('Cloud Lab densified framing', () => {
+  it('remaps flight altitude into each family band, anchored at 1.5 km', () => {
+    // Default cruise: cumulus eye at focus height, sea eye above its
+    // deck, stratocumulus/mammatus eyes under their decks.
+    expect(cloudLabEyeAltitudeKm('cumulus', 1.5)).toBeCloseTo(1.85);
+    expect(cloudLabEyeAltitudeKm('sea', 1.5)).toBeGreaterThan(2.2);
+    expect(cloudLabEyeAltitudeKm('stratocumulus', 1.5)).toBeLessThan(0.3);
+    expect(cloudLabEyeAltitudeKm('mammatus', 1.5)).toBeLessThan(1);
+    for (const family of Object.keys(CLOUD_LAB_FRAME) as (keyof typeof CLOUD_LAB_FRAME)[]) {
+      const frame = CLOUD_LAB_FRAME[family];
+      // Bounded over the whole 0-12 km flight envelope, monotonic.
+      let previous = -Infinity;
+      for (const altKm of [0, 0.5, 1.5, 3, 6, 9, 12]) {
+        const eyeY = cloudLabEyeAltitudeKm(family, altKm);
+        expect(eyeY).toBeGreaterThanOrEqual(frame.eyeYMinKm);
+        expect(eyeY).toBeLessThanOrEqual(frame.eyeYMaxKm);
+        expect(eyeY).toBeGreaterThanOrEqual(previous);
+        previous = eyeY;
+      }
+      // Climbing stays perceptible around the default altitude.
+      expect(cloudLabEyeAltitudeKm(family, 3)).toBeGreaterThan(cloudLabEyeAltitudeKm(family, 1.5));
+    }
+    // Blanket eyes never sit inside their deck at any altitude.
+    expect(cloudLabEyeAltitudeKm('sea', 0)).toBeGreaterThan(2);
+    expect(cloudLabEyeAltitudeKm('stratocumulus', 12)).toBeLessThan(0.9);
+  });
+
+  it('reflects drift continuously without wrap pop', () => {
+    expect(reflectCoord(0, 2)).toBeCloseTo(0);
+    expect(reflectCoord(2, 2)).toBeCloseTo(2);
+    expect(reflectCoord(3, 2)).toBeCloseTo(1);
+    expect(reflectCoord(6, 2)).toBeCloseTo(-2);
+    expect(reflectCoord(-3, 2)).toBeCloseTo(-1);
+    expect(reflectCoord(100, 0)).toBe(0);
+    // Continuity across a bound: no jump larger than the step.
+    for (let v = -10; v < 10; v += 0.05) {
+      expect(Math.abs(reflectCoord(v + 0.05, 1.9) - reflectCoord(v, 1.9))).toBeLessThan(0.051);
+    }
+  });
+
+  it('anchors finite formations ahead of the heading at any flown distance', () => {
+    const frame = CLOUD_LAB_FRAME.cumulus;
+    for (const yawDeg of [0, 90, 180, 335]) {
+      for (const flownKm of [0, 3, 6, 12, 40, 250]) {
+        const eye = cloudLabAheadEye('cumulus', yawDeg * DEG, flownKm, 0, 1.5);
+        const dx = frame.focus[0] - eye.x;
+        const dz = frame.focus[2] - eye.z;
+        const dist = Math.hypot(dx, dz);
+        // Distance stays in the breathing range plus lateral offset.
+        expect(dist).toBeGreaterThanOrEqual(frame.aheadDistanceKm![0]);
+        expect(dist).toBeLessThanOrEqual(
+          Math.hypot(frame.aheadDistanceKm![1], frame.lateralKm) + 0.001,
+        );
+        // Focus is ahead of the eye along the heading, never behind:
+        // this is what keeps clouds in frame after turns and long legs.
+        const ahead = dx * Math.sin(yawDeg * DEG) + dz * Math.cos(yawDeg * DEG);
+        expect(ahead).toBeGreaterThanOrEqual(frame.aheadDistanceKm![0] - 0.001);
+        expect(eye.y).toBeCloseTo(1.85);
+      }
+    }
+    // Straight flight reframes: eye position evolves with flown distance.
+    const start = cloudLabAheadEye('cumulus', 0, 0, 0, 1.5);
+    const later = cloudLabAheadEye('cumulus', 0, 3, 0, 1.5);
+    expect(Math.hypot(later.x - start.x, later.z - start.z)).toBeGreaterThan(0.5);
+    // Blankets have no ahead anchor; caller integrates x/z.
+    expect(CLOUD_LAB_FRAME.sea.aheadDistanceKm).toBeNull();
+    expect(CLOUD_LAB_FRAME.stratocumulus.aheadDistanceKm).toBeNull();
+  });
+
+  it('densifies auto and manual presets above the old recipe values', () => {
+    const golden = presetForWeather('golden-cumulus', 12, 0.51);
+    expect(golden.density).toBeGreaterThan(1.2);
+    expect(golden.lift).toBe(0.6);
+    expect(presetForWeather('sky-clear', 40, 0.1).density).toBeGreaterThan(0.55);
+    expect(presetForWeather('overcast-rain', 20, 0.9).density).toBeGreaterThan(1.3);
+    for (const preset of MANUAL_PRESETS) {
+      expect(preset.density).toBeGreaterThanOrEqual(1.05);
+    }
+    expect(MANUAL_PRESETS.find((preset) => preset.id === 'passage')?.lift).toBe(0.6);
   });
 });

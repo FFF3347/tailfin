@@ -143,6 +143,8 @@ export interface CloudLabPreset {
   readonly wind: number;
   /** Density multiplier handed to the engine (extinction scale). */
   readonly density: number;
+  /** Optional engine lift (advection); passage recipe uses 0.6. */
+  readonly lift?: number;
   readonly label: string;
 }
 
@@ -172,13 +174,13 @@ export function presetForWeather(
   const coverage = clamp(cloudCoverage, 0, 1);
   switch (weather) {
     case 'sky-clear':
-      return { cloud: 'cirrus', lighting, wind: 1, density: 0.55, label: 'cirrus clair' };
+      return { cloud: 'cirrus', lighting, wind: 1, density: 0.85, label: 'cirrus clair' };
     case 'clear-alpine':
       return {
         cloud: 'cumulus',
         lighting: sunElevationDeg < -2 ? 'moon' : 'alpine',
         wind: 1.1,
-        density: 0.65 + coverage * 0.4,
+        density: 0.9 + coverage * 0.5,
         label: 'cumulus alpin',
       };
     case 'overcast-rain':
@@ -186,20 +188,24 @@ export function presetForWeather(
         cloud: 'stratocumulus',
         lighting: sunElevationDeg < -2 ? 'moon' : 'silver',
         wind: 1.4,
-        density: 0.9 + coverage * 0.45,
+        density: 1.05 + coverage * 0.4,
         label: 'stratocumulus couvert',
       };
     case 'thunderstorm':
-      return { cloud: 'cumulonimbus', lighting, wind: 2.2, density: 1.05, label: 'cumulonimbus' };
+      return { cloud: 'cumulonimbus', lighting, wind: 2.2, density: 1.2, label: 'cumulonimbus' };
     case 'imc-storm':
-      return { cloud: 'supercell', lighting, wind: 2.6, density: 1.1, label: 'supercellule' };
+      return { cloud: 'supercell', lighting, wind: 2.6, density: 1.25, label: 'supercellule' };
     case 'golden-cumulus':
     default:
       return {
         cloud: 'cumulus',
         lighting,
         wind: 1.6,
-        density: 0.75 + coverage * 0.55,
+        // First screen of the lot: denser than the isolated passage
+        // recipe (1.0) so tower edges and gaps read in the narrow
+        // portrait chase frame, above the terrain-occluded horizon.
+        density: 0.95 + coverage * 0.65,
+        lift: 0.6,
         label: 'cumulus doré',
       };
   }
@@ -212,16 +218,17 @@ export const MANUAL_PRESETS: readonly (CloudLabPreset & { readonly id: string })
     cloud: 'cumulus',
     lighting: 'gold',
     wind: 1.6,
-    density: 1,
+    density: 1.3,
+    lift: 0.6,
     label: 'passage doré',
   },
-  { id: 'sea', cloud: 'sea', lighting: 'ember', wind: 1.3, density: 1, label: 'mer de nuages' },
+  { id: 'sea', cloud: 'sea', lighting: 'ember', wind: 1.3, density: 1.2, label: 'mer de nuages' },
   {
     id: 'deck',
     cloud: 'stratocumulus',
     lighting: 'silver',
     wind: 1.4,
-    density: 1,
+    density: 1.25,
     label: 'plafond stratocumulus',
   },
   {
@@ -229,7 +236,7 @@ export const MANUAL_PRESETS: readonly (CloudLabPreset & { readonly id: string })
     cloud: 'cumulonimbus',
     lighting: 'storm',
     wind: 2.2,
-    density: 1.05,
+    density: 1.2,
     label: 'orage',
   },
   {
@@ -237,10 +244,196 @@ export const MANUAL_PRESETS: readonly (CloudLabPreset & { readonly id: string })
     cloud: 'mammatus',
     lighting: 'moon',
     wind: 1.1,
-    density: 0.9,
+    density: 1.05,
     label: 'nuit mammatus',
   },
 ];
+
+/**
+ * Per-family framing of the cloud-space eye, from engine/library.mjs
+ * (focus) and engine/forms.mjs (where the lobes actually are), checked
+ * against the upstream guided routes (public/cloud-lab-test/camera.mjs):
+ * decks are skimmed from above (sea), flown under (stratocumulus
+ * plafond, mammatus canopy), finite towers are framed from a few km.
+ *
+ * Why not integrate the eye 1:1 through a finite formation? Measured
+ * headless at chase framing (FOV 46°, pitch -10°, portrait): the
+ * cumulus cluster fills the frame on approach, then the eye exits the
+ * 11.6 km span and the sky ahead is empty until the toroidal wrap —
+ * roughly half of a straight flight, and any turn away from the
+ * cluster is empty immediately. That is the "quasi aucun nuage"
+ * report. So for finite families the eye is anchored ahead of the
+ * formation focus along the camera heading (like the guided route),
+ * with a slow lateral drift and distance breathing driven by flown
+ * distance, both reflected (triangle wave) so motion is continuous
+ * with no wrap pop. Honest simplification: the formation never passes
+ * behind the aircraft; turning swings it across the sky instead.
+ * Blanket decks tile everywhere, so they keep true 1:1 integration
+ * with the mirrored-repeat wrap; only their eye altitude is remapped.
+ */
+export interface CloudLabFamilyFrame {
+  /** Formation focus (km), engine/library.mjs. */
+  readonly focus: readonly [number, number, number];
+  /** Cloud-space eye altitude (km) at the default 1.5 km flight altitude. */
+  readonly anchorEyeYKm: number;
+  /** Eye altitude gain per km of flight altitude away from 1.5 km. */
+  readonly eyeYSlope: number;
+  readonly eyeYMinKm: number;
+  readonly eyeYMaxKm: number;
+  /** Ahead-anchor distance range (km) for finite families; null = blanket. */
+  readonly aheadDistanceKm: readonly [number, number] | null;
+  /** Lateral drift half-range (km) around the heading axis. */
+  readonly lateralKm: number;
+}
+
+export const CLOUD_LAB_FRAME: Record<CloudLabFamily, CloudLabFamilyFrame> = {
+  // Heads y 0.8-4.1, shelf y ~0.5: eye at focus height, towers ahead.
+  cumulus: {
+    focus: [0.17, 1.94, 0],
+    anchorEyeYKm: 1.85,
+    eyeYSlope: 0.22,
+    eyeYMinKm: 0.7,
+    eyeYMaxKm: 3.4,
+    aheadDistanceKm: [3.4, 5.4],
+    lateralKm: 1.9,
+  },
+  cumulonimbus: {
+    focus: [-0.35, 5.18, 0],
+    anchorEyeYKm: 4,
+    eyeYSlope: 0.3,
+    eyeYMinKm: 1.6,
+    eyeYMaxKm: 6.5,
+    aheadDistanceKm: [9.5, 13],
+    lateralKm: 3,
+  },
+  // Fibres around y 3, very low extinction: eye below them, denser preset.
+  cirrus: {
+    focus: [0, 2.86, 0],
+    anchorEyeYKm: 2.3,
+    eyeYSlope: 0.2,
+    eyeYMinKm: 1,
+    eyeYMaxKm: 4.2,
+    aheadDistanceKm: [6, 9],
+    lateralKm: 3.5,
+  },
+  lenticular: {
+    focus: [0, 2.12, 0],
+    anchorEyeYKm: 1.7,
+    eyeYSlope: 0.2,
+    eyeYMinKm: 0.6,
+    eyeYMaxKm: 3.2,
+    aheadDistanceKm: [5, 7.5],
+    lateralKm: 2.5,
+  },
+  // Canopy pendants hang to y ~2: eye well under it, deck fills the top.
+  mammatus: {
+    focus: [0, 2.13, -1.97],
+    anchorEyeYKm: 0.35,
+    eyeYSlope: 0.16,
+    eyeYMinKm: -0.6,
+    eyeYMaxKm: 1.3,
+    aheadDistanceKm: [2.6, 4.2],
+    lateralKm: 2.5,
+  },
+  // Blanket deck y ~0.3-1.45: eye under it (plafond), never inside it.
+  stratocumulus: {
+    focus: [0, 1.25, 0],
+    anchorEyeYKm: 0.15,
+    eyeYSlope: 0.18,
+    eyeYMinKm: -0.5,
+    eyeYMaxKm: 0.8,
+    aheadDistanceKm: null,
+    lateralKm: 0,
+  },
+  supercell: {
+    focus: [0, 3.85, 0],
+    anchorEyeYKm: 2.4,
+    eyeYSlope: 0.26,
+    eyeYMinKm: 0.8,
+    eyeYMaxKm: 5,
+    aheadDistanceKm: [7.5, 11],
+    lateralKm: 3,
+  },
+  // Blanket deck tops y ~1.6-2.3: eye just above them so towers breach
+  // the horizon band; the deck itself fills the below-horizon frame
+  // wherever terrain does not cover it (measured: 58-92% of frame).
+  sea: {
+    focus: [0, 1.94, 0],
+    anchorEyeYKm: 2.4,
+    eyeYSlope: 0.2,
+    eyeYMinKm: 2,
+    eyeYMaxKm: 3.8,
+    aheadDistanceKm: null,
+    lateralKm: 0,
+  },
+};
+
+/**
+ * Project flight altitude (km, 0-12) into the family's useful band:
+ * anchored at the default 1.5 km cruise, gentle slope so climbing or
+ * descending stays perceptible, clamped so the eye never ends up
+ * inside a blanket deck or above the towers it should frame.
+ */
+export function cloudLabEyeAltitudeKm(family: CloudLabFamily, flightAltitudeKm: number): number {
+  const frame = CLOUD_LAB_FRAME[family];
+  const alt = Number.isFinite(flightAltitudeKm) ? flightAltitudeKm : 1.5;
+  return clamp(
+    frame.anchorEyeYKm + (alt - 1.5) * frame.eyeYSlope,
+    frame.eyeYMinKm,
+    frame.eyeYMaxKm,
+  );
+}
+
+/**
+ * Triangle-wave reflection into [-halfRange, halfRange]: continuous
+ * (no pop), velocity flips at the bounds. Drives lateral drift and
+ * distance breathing from unbounded flown distance.
+ */
+export function reflectCoord(valueKm: number, halfRangeKm: number): number {
+  if (!(halfRangeKm > 0)) return 0;
+  const period = halfRangeKm * 4;
+  const t = (((valueKm + halfRangeKm) % period) + period) % period;
+  return t < halfRangeKm * 2 ? t - halfRangeKm : period - t - halfRangeKm;
+}
+
+export interface CloudLabEye {
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+}
+
+/**
+ * Cloud-space eye for a finite family: ahead of the focus along the
+ * camera heading, offset laterally, at the remapped altitude.
+ * `flownKm` (total horizontal distance) drives both the lateral drift
+ * (0.35 km per km flown, reflected) and the distance breathing
+ * (full swing over 8 km flown, reflected), so straight flight keeps
+ * reframing the formation instead of exiting it. Blankets return the
+ * focus column at remapped altitude; their caller integrates x/z.
+ */
+export function cloudLabAheadEye(
+  family: CloudLabFamily,
+  yawRad: number,
+  flownKm: number,
+  lateralKm: number,
+  flightAltitudeKm: number,
+): CloudLabEye {
+  const frame = CLOUD_LAB_FRAME[family];
+  const y = cloudLabEyeAltitudeKm(family, flightAltitudeKm);
+  if (!frame.aheadDistanceKm) return { x: frame.focus[0], y, z: frame.focus[2] };
+  const [nearKm, farKm] = frame.aheadDistanceKm;
+  const midKm = (nearKm + farKm) / 2;
+  const distanceKm = midKm + (reflectCoord(flownKm, 4) / 4) * ((farKm - nearKm) / 2);
+  const lateral = reflectCoord(lateralKm + flownKm * 0.35, frame.lateralKm);
+  const dirX = Math.sin(yawRad);
+  const dirZ = Math.cos(yawRad);
+  // Screen-right in cloud space is [cos(yaw), 0, -sin(yaw)] (trace.glsl).
+  return {
+    x: frame.focus[0] - dirX * distanceKm + Math.cos(yawRad) * lateral,
+    y,
+    z: frame.focus[2] - dirZ * distanceKm - Math.sin(yawRad) * lateral,
+  };
+}
 
 /**
  * Wrap a horizontal cloud-space coordinate into [-period/2, period/2).

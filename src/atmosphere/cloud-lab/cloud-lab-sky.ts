@@ -1,9 +1,12 @@
 import type { WeatherPreset } from '@/contracts';
 import {
   adaptPixelBudget,
+  cloudLabAheadEye,
+  cloudLabEyeAltitudeKm,
   cloudLabViewFromCamera,
   cloudLabWrapSpanKm,
   CLOUD_LAB_BUDGET,
+  isBlanketFamily,
   isOpaqueWebGpuAlphaMode,
   MANUAL_PRESETS,
   presetForWeather,
@@ -32,13 +35,19 @@ import {
  * - On desktop the volumetric post pipeline (opaque output) is bypassed
  *   while Cloud Lab is active; the direct scene render is used instead.
  *
- * Camera sync: yaw/pitch/roll come from the real flight camera basis, FOV
- * is the camera's vertical FOV, altitude is the camera altitude, and
- * horizontal position integrates camera movement 1:1 in kilometres
- * (toroidal wrap at the formation span; blanket decks wrap at twice
- * their span, the mirrored-repeat period of their field/lighting
- * textures, so the eye never leaves the shader's 140 km box — see
- * cloudLabWrapSpanKm for the small pop this can cause).
+ * Camera sync: yaw/pitch/roll come from the real flight camera basis and
+ * FOV is the camera's vertical FOV. Altitude is remapped per family into
+ * the band where the formation actually is (above the sea deck, under
+ * the stratocumulus plafond and mammatus canopy, at cumulus focus
+ * height — see cloudLabEyeAltitudeKm). Blanket decks integrate camera
+ * movement 1:1 in kilometres with the mirrored-repeat wrap at twice
+ * their span, so the eye never leaves the shader's 140 km box (see
+ * cloudLabWrapSpanKm for the small pop this can cause). Finite
+ * formations anchor the eye ahead of the focus along the heading with
+ * reflected lateral drift / distance breathing (cloudLabAheadEye):
+ * integrating 1:1 through a single finite cluster left the sky ahead
+ * empty for roughly half of a straight flight once the eye exited the
+ * span, which is the "quasi aucun nuage" this lot fixes.
  * Sun bearing/elevation are the game's exact sun; weather + coverage pick
  * the cloud family, lighting palette and density (manual preset override
  * in the overlay).
@@ -104,7 +113,7 @@ export interface CloudLabSkyOptions {
   readonly onActiveChange: (active: boolean) => void;
 }
 
-const BADGE_LABEL = '+ Cloud Lab vol réel';
+const BADGE_LABEL = '+ Cloud Lab vol réel · nuages densifiés';
 
 export function createCloudLabSky(options: CloudLabSkyOptions): CloudLabSky {
   const { container, flightCanvas, baseUrl, onActiveChange } = options;
@@ -176,11 +185,17 @@ export function createCloudLabSky(options: CloudLabSkyOptions): CloudLabSky {
   let latest: CloudLabFrameInput | null = null;
   let presented = false;
 
-  // Cloud-space camera position (km). x/z integrate flight movement, y is
-  // the camera altitude. Initialised ahead of the formation on first frame.
-  const cloudPos = { x: 0, y: 1.5, z: -4.2 };
-  let positionReady = false;
+  // Blanket-deck eye (km): x/z integrate flight movement 1:1 with the
+  // mirrored-repeat wrap. Finite families ignore it and anchor ahead
+  // of their focus instead (cloudLabAheadEye), driven by flownKm and
+  // lateralKm below. Both trackers always run so a preset switch never
+  // jumps back to a stale position.
+  const cloudPos = { x: 0, z: -4.2 };
+  let flownKm = 0;
+  let lateralKm = 0;
   let prevCameraPos: Vec3Like | null = null;
+  // Last presented eye altitude / density, for the DIAG line.
+  let presentedEyeYKm = Number.NaN;
 
   // Adaptive quality, same policy as the isolated test page.
   let pixelBudget: number = CLOUD_LAB_BUDGET.start;
@@ -236,7 +251,12 @@ export function createCloudLabSky(options: CloudLabSkyOptions): CloudLabSky {
         ' kpx · ' +
         preset.cloud +
         '/' +
-        preset.lighting;
+        preset.lighting +
+        ' · densité ' +
+        preset.density.toFixed(2).replace('.', ',') +
+        (Number.isFinite(presentedEyeYKm)
+          ? ' · œil ' + presentedEyeYKm.toFixed(1).replace('.', ',') + ' km'
+          : '');
     } else if (mode === 'loading') {
       toggleButton.textContent = 'Nuages : Cloud Lab…';
       diag.textContent = 'DIAG Cloud Lab · chargement moteur + cells.dat (≈ 3,5 Mo)…';
@@ -410,31 +430,32 @@ export function createCloudLabSky(options: CloudLabSkyOptions): CloudLabSky {
   function update(input: CloudLabFrameInput): void {
     latest = input;
     const pos = input.cameraPosition;
-    if (!positionReady) {
-      const view = cloudLabViewFromCamera(input.cameraForward, input.cameraRight);
-      // Start a few km out from the formation centre, looking into it.
-      cloudPos.x = -Math.sin(view.yaw) * 4.2;
-      cloudPos.z = -Math.cos(view.yaw) * 4.2;
-      positionReady = true;
-    } else if (prevCameraPos) {
+    if (prevCameraPos) {
       const dx = pos.x - prevCameraPos.x;
       const dz = pos.z - prevCameraPos.z;
       // Ignore teleports and terrain-origin rebases: cloud position stays
       // continuous instead of jumping with the world frame.
       if (Math.hypot(dx, dz) < 2000) {
-        cloudPos.x += dx / 1000;
-        cloudPos.z += -dz / 1000;
-        // Wrap every family, blankets included: their field/lighting
-        // textures tile at 2·span, but the shader box (140 km centred
-        // on the origin, 42 km integration cap) does not follow the
-        // eye, so an unwrapped blanket deck ends mid-flight.
+        // Cloud-space movement is [dx, -dz] / 1000 (see cloud-lab-sync).
+        const moveX = dx / 1000;
+        const moveZ = -dz / 1000;
+        flownKm += Math.hypot(moveX, moveZ);
+        const view = cloudLabViewFromCamera(input.cameraForward, input.cameraRight);
+        lateralKm += moveX * Math.cos(view.yaw) - moveZ * Math.sin(view.yaw);
+        cloudPos.x += moveX;
+        cloudPos.z += moveZ;
+        // Wrap blankets at their mirrored-repeat period: their
+        // field/lighting textures tile at 2·span, but the shader box
+        // (140 km centred on the origin, 42 km integration cap) does
+        // not follow the eye, so an unwrapped blanket deck ends
+        // mid-flight. Finite families anchor ahead instead and never
+        // read cloudPos, so wrapping it for them is harmless bookkeeping.
         const family = currentPreset().cloud;
         cloudPos.x = wrapCloudCoord(cloudPos.x, cloudLabWrapSpanKm(family, 'x'));
         cloudPos.z = wrapCloudCoord(cloudPos.z, cloudLabWrapSpanKm(family, 'z'));
       }
     }
     prevCameraPos = { x: pos.x, y: pos.y, z: pos.z };
-    cloudPos.y = Math.max(-0.2, pos.y / 1000);
   }
 
   function frame(): void {
@@ -460,17 +481,28 @@ export function createCloudLabSky(options: CloudLabSkyOptions): CloudLabSky {
 
     const preset = currentPreset();
     const view = cloudLabViewFromCamera(latest.cameraForward, latest.cameraRight);
+    const flightAltitudeKm = Math.max(0, latest.cameraPosition.y / 1000);
+    const eye = isBlanketFamily(preset.cloud)
+      ? {
+          x: cloudPos.x,
+          y: cloudLabEyeAltitudeKm(preset.cloud, flightAltitudeKm),
+          z: cloudPos.z,
+        }
+      : cloudLabAheadEye(preset.cloud, view.yaw, flownKm, lateralKm, flightAltitudeKm);
+    presentedEyeYKm = eye.y;
 
     // Paused with a static camera: keep the last presented cloud frame.
     const signature = [
-      cloudPos.x.toFixed(3),
-      cloudPos.y.toFixed(3),
-      cloudPos.z.toFixed(3),
+      eye.x.toFixed(3),
+      eye.y.toFixed(3),
+      eye.z.toFixed(3),
       view.yaw.toFixed(3),
       view.pitch.toFixed(3),
       view.roll.toFixed(3),
       preset.cloud,
       preset.lighting,
+      preset.density.toFixed(2),
+      String(preset.lift ?? ''),
       latest.sunElevationDeg.toFixed(0),
       latest.sunAzimuthDeg.toFixed(0),
     ].join('|');
@@ -502,9 +534,10 @@ export function createCloudLabSky(options: CloudLabSkyOptions): CloudLabSky {
           elevation: appliedSun.elevation,
           density: appliedDensity,
           wind: preset.wind,
+          ...(preset.lift !== undefined ? { lift: preset.lift } : {}),
         },
         {
-          position: [cloudPos.x, cloudPos.y, cloudPos.z],
+          position: [eye.x, eye.y, eye.z],
           yaw: view.yaw,
           pitch: view.pitch,
           fov: latest.cameraFovDeg,
