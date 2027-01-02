@@ -12,6 +12,14 @@
 >
 > 🔗 [Projet original](https://github.com/felixpy/tailfin) · [Version personnalisée en ligne](https://fff3347.github.io/tailfin/) · [Détail des différences](FORK.md)
 
+## État de cette édition au 28/12/2026
+
+- **Publié (`main`) :** PR n°47 fusionnée le 27/12/2026 — Mirage 2000 détaillé (extérieur et cockpit procédural) validé sur iPhone, départ de Pau, nuages légers sur iPhone et volumétriques sur PC avec protection anti-écran-noir, virages arcade couplés à l'inclinaison. C'est cette version que sert GitHub Pages.
+- **En attente de test iPhone :** PR n°48 (brouillon, branche `feat/nuages-iphone-hybrides`) — vrais nuages hybrides sur iPhone, en preview. Non fusionnée : le test sur iPhone décidera, et aucun push sur `main` ne doit écraser cette preview avant le test (tout push sur `main` redéploie Pages).
+- **En attente de validation :** PR n°49 (brouillon, branche `feat/soutien-paypal`) — lien de soutien PayPal discret au pied du menu. Non fusionnée.
+- **Conservé hors publication :** branche `fix/cockpit-vivant-apres-publication` — cockpit vivant (écrans temps réel, HUD verrière invisible) retiré de la version publiée par la PR n°47, à tester avant toute fusion.
+- **Anciennes PR nuages encore ouvertes :** n°42, n°43 et n°45, non touchées en attendant l'arbitrage après le test de la PR n°48.
+
 <p align="center">
   <a href="https://github.com/FFF3347/tailfin/actions"><img alt="Actions" height="20" src="https://img.shields.io/github/actions/workflow/status/FFF3347/tailfin/ci.yml?branch=main&label=CI&logo=githubactions&logoColor=white"></a>
   <a href="docs/architecture.md"><img alt="WebGPU · Three.js" src="https://img.shields.io/badge/WebGPU-Three.js-267494?logo=threedotjs" height="20"></a>
